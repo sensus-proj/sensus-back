@@ -29,6 +29,7 @@ public sealed class MongoSocialRepositoriesTests : IAsyncLifetime
     private MongoFeedCommentRepository? _feedComments;
     private MongoContentReportRepository? _contentReports;
     private MongoOfferStatusHistoryRepository? _offerHistory;
+    private MongoOfferClaimRepository? _offerClaims;
 
     public Task InitializeAsync()
     {
@@ -44,6 +45,7 @@ public sealed class MongoSocialRepositoriesTests : IAsyncLifetime
             _feedComments = new MongoFeedCommentRepository(_context);
             _contentReports = new MongoContentReportRepository(_context);
             _offerHistory = new MongoOfferStatusHistoryRepository(_context);
+            _offerClaims = new MongoOfferClaimRepository(_context, NullLogger<MongoOfferClaimRepository>.Instance);
         }
 
         return Task.CompletedTask;
@@ -234,5 +236,41 @@ public sealed class MongoSocialRepositoriesTests : IAsyncLifetime
         var shared = SharedOffer.Create(user1, user2, Guid.NewGuid(), "2x1 en café", "Café", null, null, 60m, 30m, 50, null, Now).Value;
         await _sharedOffers!.AddRangeAsync([shared]);
         (await _sharedOffers!.GetConversationAsync(user1, user2)).Should().ContainSingle(s => s.Id == shared.Id);
+    }
+
+    [Fact]
+    public async Task MongoOfferClaimRepository_CountByOfferIdsAsync_ShouldReturnCountsInRealMongoDb()
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        Guid merchantId = Guid.NewGuid();
+        Guid offerA = Guid.NewGuid();
+        Guid offerB = Guid.NewGuid();
+        Guid user1 = Guid.NewGuid();
+        Guid user2 = Guid.NewGuid();
+
+        OfferClaim activeSingle = OfferClaim.Create(user1, offerA, merchantId, Now).Value;
+        activeSingle.AssignCodeHash("hash-1");
+        OfferClaim redeemedCart = OfferClaim.CreateCart(
+            user2,
+            merchantId,
+            [new OfferClaimItem(offerA, 1, "Pan", 10m), new OfferClaimItem(offerB, 2, "Café", 15m)],
+            Now.AddMinutes(1)).Value;
+        redeemedCart.AssignCodeHash("hash-2");
+
+        (await _offerClaims!.TryAddAsync(activeSingle)).Should().BeTrue();
+        (await _offerClaims.TryAddAsync(redeemedCart)).Should().BeTrue();
+        (await _offerClaims.TryRedeemAsync(redeemedCart.Id, merchantId, Now.AddMinutes(2))).Should().BeTrue();
+
+        IReadOnlyDictionary<Guid, Sensus.Domain.Models.OfferClaimCounts> counts =
+            await _offerClaims!.CountByOfferIdsAsync([offerA, offerB, Guid.NewGuid()]);
+
+        counts[offerA].ActiveClaims.Should().Be(1);
+        counts[offerA].Redemptions.Should().Be(1);
+        counts[offerB].ActiveClaims.Should().Be(0);
+        counts[offerB].Redemptions.Should().Be(1);
     }
 }

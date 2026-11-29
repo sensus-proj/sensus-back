@@ -8,6 +8,7 @@ using Sensus.Domain.ValueObjects;
 
 namespace Sensus.Infrastructure.Persistence.Mongo.Documents;
 
+[BsonIgnoreExtraElements]
 public sealed class HorarioDiaDocument
 {
     [BsonElement("dia")]
@@ -26,6 +27,7 @@ public sealed class HorarioDiaDocument
 /// <summary>
 /// Documento de comercio en MongoDB Atlas con soporte para coordenadas GeoJSON y horarios (SE-003, SE-004 y SE-007).
 /// </summary>
+[BsonIgnoreExtraElements]
 public sealed class ComercioDocument
 {
     [BsonId]
@@ -99,7 +101,7 @@ public sealed class ComercioDocument
     public Comercio ToDomain()
     {
         var domainHorarios = new List<HorarioDia>();
-        foreach (HorarioDiaDocument h in Horarios)
+        foreach (HorarioDiaDocument h in Horarios ?? [])
         {
             if (h.EstaCerrado)
             {
