@@ -4,6 +4,7 @@ using Sensus.Domain.Entities;
 
 namespace Sensus.Infrastructure.Persistence.Mongo.Documents;
 
+[BsonIgnoreExtraElements]
 public sealed class StoreReviewReplySubDocument
 {
     [BsonRepresentation(BsonType.String)]
@@ -41,6 +42,7 @@ public sealed class StoreReviewReplySubDocument
         };
 }
 
+[BsonIgnoreExtraElements]
 public sealed class StoreReviewDocument
 {
     [BsonId]
@@ -87,8 +89,8 @@ public sealed class StoreReviewDocument
             Rating,
             Comment,
             CreatedAtUtc,
-            LikedByUserIds,
-            Replies.Select(r => r.ToDomain()));
+            LikedByUserIds ?? [],
+            (Replies ?? []).Select(r => r.ToDomain()));
 
     public static StoreReviewDocument FromDomain(StoreReview review) =>
         new()
