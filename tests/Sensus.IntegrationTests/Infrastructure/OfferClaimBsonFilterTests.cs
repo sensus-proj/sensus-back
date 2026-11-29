@@ -54,4 +54,32 @@ public sealed class OfferClaimBsonFilterTests
         hydrated.TotalUnits.Should().Be(5);
         hydrated.EffectiveItems.Should().HaveCount(2);
     }
+
+    [Fact]
+    public void OfferClaimCountProjection_ShouldExcludeMongoId_AndIgnoreExtraIdWhenPresent()
+    {
+        Guid offerId = Guid.NewGuid();
+        Guid extraOfferId = Guid.NewGuid();
+        BsonDocument renderedProjection = MongoOfferClaimRepository.BuildCountProjection().Render(ClaimRenderArgs);
+
+        renderedProjection["_id"].AsInt32.Should().Be(0);
+        renderedProjection["offerId"].AsInt32.Should().Be(1);
+        renderedProjection["offerIds"].AsInt32.Should().Be(1);
+        renderedProjection["status"].AsInt32.Should().Be(1);
+
+        var bsonWithMongoId = new BsonDocument
+        {
+            { "_id", Guid.NewGuid().ToString() },
+            { "offerId", offerId.ToString() },
+            { "offerIds", new BsonArray { offerId.ToString(), extraOfferId.ToString() } },
+            { "status", "Active" }
+        };
+
+        MongoOfferClaimRepository.OfferClaimCountProjection projection =
+            BsonSerializer.Deserialize<MongoOfferClaimRepository.OfferClaimCountProjection>(bsonWithMongoId);
+
+        projection.OfferId.Should().Be(offerId);
+        projection.OfferIds.Should().BeEquivalentTo([offerId, extraOfferId]);
+        projection.Status.Should().Be("Active");
+    }
 }

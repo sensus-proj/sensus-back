@@ -55,10 +55,7 @@ public sealed class MongoOfferClaimRepository : IOfferClaimRepository
         // FR-037-03 y NFR-037-02: una sola consulta con IN sobre el lote de la página; nunca una
         // consulta por oferta. La proyección evita traer hashes de código ni datos de usuario.
         var filter = BuildOfferBatchFilter(ids);
-        var projection = Builders<OfferClaimDocument>.Projection
-            .Include(c => c.OfferId)
-            .Include(c => c.OfferIds)
-            .Include(c => c.Status);
+        var projection = BuildCountProjection();
 
         List<OfferClaimCountProjection> claims = await _context.OfferClaims
             .Find(filter)
@@ -313,8 +310,16 @@ public sealed class MongoOfferClaimRepository : IOfferClaimRepository
         return (int)Math.Min(result.ModifiedCount, int.MaxValue);
     }
 
+    internal static ProjectionDefinition<OfferClaimDocument> BuildCountProjection() =>
+        Builders<OfferClaimDocument>.Projection
+            .Exclude(c => c.Id)
+            .Include(c => c.OfferId)
+            .Include(c => c.OfferIds)
+            .Include(c => c.Status);
+
     /// <summary>Proyección mínima para el conteo batch; excluye hash, usuario y fechas.</summary>
-    private sealed class OfferClaimCountProjection
+    [BsonIgnoreExtraElements]
+    internal sealed class OfferClaimCountProjection
     {
         [BsonElement("offerId")]
         [BsonRepresentation(BsonType.String)]

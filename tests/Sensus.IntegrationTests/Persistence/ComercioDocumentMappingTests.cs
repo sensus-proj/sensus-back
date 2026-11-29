@@ -50,4 +50,26 @@ public class ComercioDocumentMappingTests
 
         restored.Categoria.Should().Be(MerchantCategory.Otros);
     }
+
+    [Fact]
+    public void ToDomain_ShouldHandleNullHorariosGracefully()
+    {
+        var document = new ComercioDocument
+        {
+            Id = Guid.NewGuid(),
+            UsuarioId = Guid.NewGuid(),
+            NombreComercial = "Comercio Sin Horarios",
+            Direccion = "Calle Centro 10",
+            CodigoPostal = "42800",
+            Latitud = 20.05,
+            Longitud = -99.34,
+            Activo = true,
+            FechaRegistro = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Horarios = null!
+        };
+
+        var restored = document.ToDomain();
+
+        restored.Horarios.Should().BeEmpty();
+    }
 }
