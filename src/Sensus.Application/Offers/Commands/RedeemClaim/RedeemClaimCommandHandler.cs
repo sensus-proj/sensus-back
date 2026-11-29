@@ -85,13 +85,40 @@ public sealed class RedeemClaimCommandHandler : IRequestHandler<RedeemClaimComma
                 Error.Conflict("OfferClaim.AlreadyRedeemed", "El apartado ya fue canjeado o expiró."));
         }
 
+        IReadOnlyList<OfferClaimItemDto> enrichedItems = await EnrichRedeemedItemsAsync(claim, cancellationToken);
+
         return Result.Success(new RedeemClaimResultDto(
             claim.Id,
             claim.OfferId,
             claim.MerchantId,
             claim.RedeemedAtUtc ?? now,
             claim.TotalUnits,
-            ClaimOffer.OfferClaimFlow.ToItemDtos(claim)));
+            enrichedItems));
+    }
+
+    private async Task<IReadOnlyList<OfferClaimItemDto>> EnrichRedeemedItemsAsync(
+        OfferClaim claim,
+        CancellationToken cancellationToken)
+    {
+        var baseItems = ClaimOffer.OfferClaimFlow.ToItemDtos(claim);
+        var offersById = new Dictionary<Guid, Offer?>();
+        foreach (Guid offerId in baseItems.Select(i => i.OfferId).Distinct())
+        {
+            offersById[offerId] = await _offerRepository.GetByIdAsync(offerId, cancellationToken);
+        }
+
+        return baseItems
+            .Select(item =>
+            {
+                Offer? offer = offersById.GetValueOrDefault(item.OfferId);
+                return item with
+                {
+                    OfferTitle = string.IsNullOrWhiteSpace(item.OfferTitle) ? offer?.Title : item.OfferTitle,
+                    UnitPrice = item.UnitPrice ?? offer?.DiscountedPrice,
+                    ImageUrl = offer?.ImageUrl
+                };
+            })
+            .ToList();
     }
 
     private async Task<bool> ReleaseStockIfJustExpiredAsync(
