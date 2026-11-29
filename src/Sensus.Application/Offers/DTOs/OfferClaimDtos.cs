@@ -4,7 +4,8 @@ public sealed record OfferClaimItemDto(
     Guid OfferId,
     int Quantity,
     string? OfferTitle = null,
-    decimal? UnitPrice = null);
+    decimal? UnitPrice = null,
+    string? ImageUrl = null);
 
 public sealed record OfferClaimDetailDto(
     Guid ClaimId,

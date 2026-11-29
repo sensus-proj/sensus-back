@@ -147,6 +147,58 @@ public class RedeemClaimCommandHandlerTests
         result.Error.Code.Should().Be("OfferClaim.AlreadyRedeemed");
     }
 
+    [Fact]
+    public async Task Handle_ShouldIncludeOfferImageAndTitle_WhenRedeemingSingleAndMultiItemClaim()
+    {
+        Comercio comercio = BuildComercio();
+        Offer firstOffer = Offer.Create(
+            comercio.Id,
+            "Pan dulce artesanal",
+            "Descripción válida de pan dulce",
+            100m,
+            20,
+            5,
+            Now.AddHours(-1),
+            Now.AddHours(3),
+            "https://cdn.example.com/pan.jpg",
+            nowUtc: Now.AddHours(-2)).Value;
+        Offer secondOffer = Offer.Create(
+            comercio.Id,
+            "Café americano",
+            "Descripción válida de café",
+            60m,
+            10,
+            5,
+            Now.AddHours(-1),
+            Now.AddHours(3),
+            "https://cdn.example.com/cafe.jpg",
+            nowUtc: Now.AddHours(-2)).Value;
+
+        OfferClaim cartClaim = OfferClaim.CreateCart(
+            Guid.NewGuid(),
+            comercio.Id,
+            [new OfferClaimItem(firstOffer.Id, 1, firstOffer.Title, firstOffer.DiscountedPrice), new OfferClaimItem(secondOffer.Id, 2)],
+            Now.AddHours(-1)).Value;
+        cartClaim.AssignCodeHash(CodeHash);
+
+        SetupValidCode(cartClaim);
+        _comercioRepository.GetByUsuarioIdAsync(UserId, Arg.Any<CancellationToken>()).Returns(comercio);
+        _offerClaimRepository.TryRedeemAsync(cartClaim.Id, comercio.Id, Now, Arg.Any<CancellationToken>()).Returns(true);
+        _offerRepository.GetByIdAsync(firstOffer.Id, Arg.Any<CancellationToken>()).Returns(firstOffer);
+        _offerRepository.GetByIdAsync(secondOffer.Id, Arg.Any<CancellationToken>()).Returns(secondOffer);
+
+        var result = await _handler.Handle(new RedeemClaimCommand(ValidCode), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.TotalUnits.Should().Be(3);
+        result.Value.Items.Should().HaveCount(2);
+        result.Value.Items![0].ImageUrl.Should().Be("https://cdn.example.com/pan.jpg");
+        result.Value.Items[0].OfferTitle.Should().Be("Pan dulce artesanal");
+        result.Value.Items[1].ImageUrl.Should().Be("https://cdn.example.com/cafe.jpg");
+        result.Value.Items[1].OfferTitle.Should().Be("Café americano");
+        result.Value.Items[1].UnitPrice.Should().Be(secondOffer.DiscountedPrice);
+    }
+
     private void SetupValidCode(OfferClaim claim)
     {
         _claimCodeService.TryValidate(ValidCode, Now, out Arg.Any<ClaimCodePayload>())
