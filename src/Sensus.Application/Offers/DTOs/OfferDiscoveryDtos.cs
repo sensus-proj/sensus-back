@@ -19,7 +19,8 @@ public sealed record OfferSearchItemDto(
     DateTime ExpiresAtUtc,
     Guid MerchantId,
     string MerchantName,
-    double Score);
+    double Score,
+    int ReservedUnits = 0);
 
 /// <summary>
 /// Elemento individual de alternativa a una oferta (Spec 043).
@@ -35,7 +36,8 @@ public sealed record OfferAlternativeItemDto(
     int DistanceMeters,
     DateTime ExpiresAtUtc,
     Guid MerchantId,
-    string MerchantName);
+    string MerchantName,
+    int ReservedUnits = 0);
 
 /// <summary>
 /// Mapeo explícito entre modelos de dominio de búsqueda/alternativas y DTOs de contrato (AGENTS.md §7.3).

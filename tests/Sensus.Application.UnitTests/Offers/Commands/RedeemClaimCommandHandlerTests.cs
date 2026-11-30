@@ -178,7 +178,7 @@ public class RedeemClaimCommandHandlerTests
             Guid.NewGuid(),
             comercio.Id,
             [new OfferClaimItem(firstOffer.Id, 1, firstOffer.Title, firstOffer.DiscountedPrice), new OfferClaimItem(secondOffer.Id, 2)],
-            Now.AddHours(-1)).Value;
+            Now.AddMinutes(-5)).Value;
         cartClaim.AssignCodeHash(CodeHash);
 
         SetupValidCode(cartClaim);

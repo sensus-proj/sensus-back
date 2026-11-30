@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Sensus.Api.Extensions;
 using Sensus.Application.Common.Models;
+using Sensus.Application.Offers.Commands.CancelClaim;
 using Sensus.Application.Offers.Commands.ChangeOfferStatus;
 using Sensus.Application.Offers.Commands.ClaimOffer;
 using Sensus.Application.Offers.Commands.CreateOffer;
@@ -14,6 +15,7 @@ using Sensus.Application.Offers.Commands.ToggleOfferLike;
 using Sensus.Application.Offers.Commands.UpdateOffer;
 using Sensus.Application.Offers.DTOs;
 using Sensus.Application.Offers.Queries.GetMerchantOffers;
+using Sensus.Application.Offers.Queries.GetMyClaims;
 using Sensus.Application.Offers.Queries.GetNearbyOffers;
 using Sensus.Application.Offers.Queries.GetOfferAlternatives;
 using Sensus.Application.Offers.Queries.GetOfferClaim;
@@ -275,6 +277,43 @@ public static class OfferEndpoints
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status409Conflict)
         .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // Spec 033: Mis reservas del usuario autenticado (activas, canjeadas, canceladas y expiradas)
+        offersGroup.MapGet("/claims/my", async (
+            [FromQuery] int? limit,
+            HttpContext context,
+            ISender sender,
+            CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var result = await sender.Send(new GetMyClaimsQuery(limit ?? 50), ct);
+            return result.ToHttpResult();
+        })
+        .RequireAuthorization(SecurityExtensions.RegisteredUserPolicy)
+        .RequireRateLimiting(SecurityExtensions.ReadHeavyPolicy)
+        .WithName("GetMyClaims")
+        .WithSummary("Spec 033: Lista las reservas recientes del usuario con tienda, productos, estado y QR vigente")
+        .Produces<IReadOnlyList<OfferClaimDetailDto>>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        // Spec 033: Cancelación manual de un apartado activo por su comprador propietario
+        offersGroup.MapPost("/claims/{claimId:guid}/cancel", async (
+            Guid claimId,
+            ISender sender,
+            CancellationToken ct) =>
+        {
+            var result = await sender.Send(new CancelClaimCommand(claimId), ct);
+            return result.IsFailure ? result.ToHttpResult() : Results.NoContent();
+        })
+        .RequireAuthorization(SecurityExtensions.RegisteredUserPolicy)
+        .RequireRateLimiting(SecurityExtensions.SensitiveWritePolicy)
+        .WithName("CancelClaim")
+        .WithSummary("Spec 033: Cancela manualmente un apartado activo del comprador y devuelve el stock al inventario")
+        .Produces(StatusCodes.Status204NoContent)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status403Forbidden)
+        .ProducesProblem(StatusCodes.Status404NotFound)
+        .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Spec 033: Canje del código por el comerciante propietario
         offersGroup.MapGet("/claims/{claimId:guid}", async (

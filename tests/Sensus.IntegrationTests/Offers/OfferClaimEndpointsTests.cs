@@ -211,7 +211,8 @@ public class OfferClaimEndpointsTests : IClassFixture<CustomWebApplicationFactor
         dto.Code.Should().NotBeNullOrWhiteSpace();
         dto.Code.Should().StartWith("v1.");
         dto.QrPayload.Should().Be(dto.Code);
-        dto.ExpiresAtUtc.Should().BeAfter(DateTime.UtcNow.AddHours(23));
+        dto.ExpiresAtUtc.Should().BeAfter(DateTime.UtcNow.AddMinutes(14))
+            .And.BeBefore(DateTime.UtcNow.AddMinutes(16));
 
         await _factory.OfferClaimRepository.Received(1).TryAddAsync(
             Arg.Any<OfferClaim>(),

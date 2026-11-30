@@ -23,4 +23,5 @@ public record OfferDto(
     int Version = 1,
     string? Category = null,
     int LikesCount = 0,
-    bool IsLikedByMe = false);
+    bool IsLikedByMe = false,
+    int ReservedUnits = 0);

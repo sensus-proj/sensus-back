@@ -106,12 +106,18 @@ public sealed class GetOfferDetailQueryHandler : IRequestHandler<GetOfferDetailQ
 
         bool hasActiveClaim = await HasActiveClaimAsync(request.OfferId, cancellationToken);
         (int likesCount, bool isLikedByMe) = await GetLikeStateAsync(request.OfferId, cancellationToken);
+        IReadOnlyDictionary<Guid, int>? reservedUnitsMap =
+            await _offerClaimRepository.CountActiveReservedUnitsByOfferIdsAsync([request.OfferId], cancellationToken);
+        int reservedUnits = reservedUnitsMap is not null && reservedUnitsMap.TryGetValue(request.OfferId, out int units)
+            ? units
+            : 0;
 
         return Result.Success(detail with
         {
             HasActiveClaim = hasActiveClaim,
             LikesCount = likesCount,
             IsLikedByMe = isLikedByMe,
+            ReservedUnits = reservedUnits
         });
     }
 

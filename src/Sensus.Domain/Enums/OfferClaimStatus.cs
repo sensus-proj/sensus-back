@@ -7,5 +7,6 @@ public enum OfferClaimStatus
 {
     Active = 0,
     Redeemed = 1,
-    Expired = 2
+    Expired = 2,
+    Cancelled = 3
 }

@@ -24,6 +24,91 @@ public sealed class ClaimPushNotifier(
             NotifyMerchantAsync(claim, timeout.Token));
     }
 
+    public async Task NotifyCancelledAsync(OfferClaim claim, bool automatic, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(2));
+
+        await Task.WhenAll(
+            NotifyCancellationRecipientAsync(claim, claim.UserId, buyer: true, automatic: automatic, timeout.Token),
+            NotifyCancellationMerchantAsync(claim, automatic, timeout.Token));
+    }
+
+    private async Task NotifyCancellationMerchantAsync(OfferClaim claim, bool automatic, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Comercio? merchant = await merchants.GetByIdAsync(claim.MerchantId, cancellationToken);
+            if (merchant is { Activo: true } && merchant.UsuarioId != claim.UserId)
+            {
+                await NotifyCancellationRecipientAsync(claim, merchant.UsuarioId, buyer: false, automatic: automatic, cancellationToken);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Unable to resolve merchant for cancellation push ({ErrorType})", exception.GetType().Name);
+        }
+    }
+
+    private async Task NotifyCancellationRecipientAsync(
+        OfferClaim claim,
+        Guid userId,
+        bool buyer,
+        bool automatic,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            NotificationSettings? settings = await preferences.GetByUserIdAsync(userId, cancellationToken);
+            if (settings?.PushEnabled == false)
+            {
+                return;
+            }
+
+            string offerLabel = claim.EffectiveItems.Count > 0
+                ? claim.EffectiveItems[0].OfferTitle ?? "tu oferta"
+                : "tu oferta";
+            (string title, string body, string eventType) = (buyer, automatic) switch
+            {
+                (true, true) => (
+                    "Apartado cancelado automáticamente",
+                    $"Tu apartado de \"{offerLabel}\" venció tras 15 minutos sin canje.",
+                    "claim_expired"),
+                (true, false) => (
+                    "Apartado cancelado",
+                    $"Cancelaste tu apartado de \"{offerLabel}\". El stock fue liberado.",
+                    "claim_cancelled"),
+                (false, true) => (
+                    "Apartado vencido (15 min)",
+                    $"Se liberaron {claim.TotalUnits} unidad(es) de \"{offerLabel}\" al inventario disponible.",
+                    "merchant_claim_expired"),
+                (false, false) => (
+                    "Apartado cancelado por cliente",
+                    $"El cliente canceló {claim.TotalUnits} unidad(es) de \"{offerLabel}\". Stock actualizado.",
+                    "merchant_claim_cancelled")
+            };
+
+            var data = new Dictionary<string, string>
+            {
+                ["type"] = eventType,
+                ["claimId"] = claim.Id.ToString(),
+                ["offerId"] = claim.OfferId.ToString()
+            };
+
+            foreach (Device device in await devices.GetActiveByUserAsync(userId, cancellationToken))
+            {
+                if (await dispatcher.SendAsync(device.Token, title, body, data, cancellationToken) == PushResult.InvalidToken)
+                {
+                    await devices.DeactivateByTokenAsync(device.Id, device.Token, cancellationToken);
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning("Claim cancellation push interrupted ({ErrorType})", exception.GetType().Name);
+        }
+    }
+
     private async Task NotifyMerchantAsync(OfferClaim claim, CancellationToken cancellationToken)
     {
         try

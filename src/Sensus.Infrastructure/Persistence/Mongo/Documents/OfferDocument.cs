@@ -92,6 +92,10 @@ public sealed class OfferDocument
     [BsonIgnoreIfNull]
     public DateTime? NextModerationRetryAtUtc { get; set; }
 
+    [BsonElement("lastLowStockAlertThreshold")]
+    [BsonIgnoreIfNull]
+    public int? LastLowStockAlertThreshold { get; set; }
+
     public Offer ToDomain()
     {
         var status = Enum.TryParse<OfferStatus>(Status, true, out var parsedStatus)
@@ -119,7 +123,8 @@ public sealed class OfferDocument
             Version,
             Category,
             ModerationRetryCount,
-            NextModerationRetryAtUtc);
+            NextModerationRetryAtUtc,
+            LastLowStockAlertThreshold);
     }
 
     public static OfferDocument FromDomain(Offer offer)
@@ -155,7 +160,8 @@ public sealed class OfferDocument
             CreatedAtUtc = offer.CreatedAtUtc,
             LastModifiedAtUtc = offer.LastModifiedAtUtc,
             ModerationRetryCount = offer.ModerationRetryCount,
-            NextModerationRetryAtUtc = offer.NextModerationRetryAtUtc
+            NextModerationRetryAtUtc = offer.NextModerationRetryAtUtc,
+            LastLowStockAlertThreshold = offer.LastLowStockAlertThreshold
         };
     }
 }

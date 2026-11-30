@@ -38,8 +38,26 @@ public sealed class FcmPushDispatcher : IPushDispatcher
         string body,
         IReadOnlyDictionary<string, string>? data = null,
         CancellationToken cancellationToken = default) =>
-        DispatchAsync(new { token, notification = new { title, body }, data = data ?? new Dictionary<string, string>() },
-            false, cancellationToken);
+        DispatchAsync(
+            new
+            {
+                token,
+                notification = new { title, body },
+                data = data ?? new Dictionary<string, string>(),
+                android = new
+                {
+                    priority = "high",
+                    notification = new
+                    {
+                        channel_id = "sensus_alerts",
+                        sound = "default",
+                        notification_priority = "PRIORITY_MAX",
+                        default_vibrate_timings = true
+                    }
+                }
+            },
+            false,
+            cancellationToken);
 
     private async Task<PushResult> DispatchAsync(object message, bool validateOnly, CancellationToken cancellationToken)
     {

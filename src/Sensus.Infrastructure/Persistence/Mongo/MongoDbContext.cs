@@ -150,6 +150,10 @@ public sealed class MongoDbContext
         _database?.GetCollection<OfferFavoriteDocument>(_settings.OfferFavoritesCollectionName)
         ?? throw new InvalidOperationException("La conexión a MongoDB Atlas no está configurada. Configure 'MongoDbSettings:ConnectionString'.");
 
+    public IMongoCollection<SavedOfferDocument> SavedOffers =>
+        _database?.GetCollection<SavedOfferDocument>("saved_offers")
+        ?? throw new InvalidOperationException("La conexión a MongoDB Atlas no está configurada. Configure 'MongoDbSettings:ConnectionString'.");
+
     public IMongoCollection<StoreReviewDocument> StoreReviews =>
         _database?.GetCollection<StoreReviewDocument>("store_reviews")
         ?? throw new InvalidOperationException("La conexión a MongoDB Atlas no está configurada. Configure 'MongoDbSettings:ConnectionString'.");
@@ -683,6 +687,18 @@ public sealed class MongoDbContext
             OfferFavorites.Indexes.CreateOne(new CreateIndexModel<OfferFavoriteDocument>(
                 favoriteUserKeys,
                 new CreateIndexOptions { Name = "ix_offer_favorites_user" }));
+
+            var savedUniqueKeys = Builders<SavedOfferDocument>.IndexKeys
+                .Ascending(s => s.UserId)
+                .Ascending(s => s.OfferId);
+            SavedOffers.Indexes.CreateOne(new CreateIndexModel<SavedOfferDocument>(
+                savedUniqueKeys,
+                new CreateIndexOptions { Name = "ux_saved_offers_user_offer", Unique = true }));
+
+            var savedOfferKeys = Builders<SavedOfferDocument>.IndexKeys.Ascending(s => s.OfferId);
+            SavedOffers.Indexes.CreateOne(new CreateIndexModel<SavedOfferDocument>(
+                savedOfferKeys,
+                new CreateIndexOptions { Name = "ix_saved_offers_offer" }));
 
             var reviewsKeys = Builders<StoreReviewDocument>.IndexKeys;
             StoreReviews.Indexes.CreateMany([

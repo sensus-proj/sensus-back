@@ -5,7 +5,9 @@ using Sensus.Api.Extensions;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Common.Models;
 using Sensus.Application.Offers.Commands.ToggleOfferFavorite;
+using Sensus.Application.Offers.Commands.ToggleSavedOffer;
 using Sensus.Application.Offers.DTOs;
+using Sensus.Application.Offers.Queries.GetSavedOffers;
 using Sensus.Application.Offers.Queries.GetUserFavorites;
 using Sensus.Application.Users.Commands.DeleteAccount;
 using Sensus.Application.Users.Commands.NotificationLocation;
@@ -125,6 +127,39 @@ public static class UserEndpoints
         .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         if (isV1) toggleFavorite.WithName("ToggleOfferFavorite");
+
+        // Chincheta ("Me interesa" / avisos de stock bajo sin afectar stock)
+        RouteHandlerBuilder getSavedOffers = group.MapGet("/saved-offers", async (
+            ISender sender,
+            CancellationToken ct) =>
+        {
+            Result<IReadOnlyList<Guid>> result = await sender.Send(new GetSavedOffersQuery(), ct);
+            return result.ToHttpResult();
+        })
+        .RequireAuthorization(SecurityExtensions.RegisteredUserPolicy)
+        .RequireRateLimiting(SecurityExtensions.ReadHeavyPolicy)
+        .WithSummary("Lista los IDs de ofertas marcadas con chincheta por el comprador para alertas de stock bajo")
+        .Produces<IReadOnlyList<Guid>>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        if (isV1) getSavedOffers.WithName("GetSavedOffers");
+
+        RouteHandlerBuilder toggleSavedOffer = group.MapPost("/saved-offers/{id:guid}", async (
+            Guid id,
+            ISender sender,
+            CancellationToken ct) =>
+        {
+            Result<SavedOfferToggleResultDto> result = await sender.Send(new ToggleSavedOfferCommand(id), ct);
+            return result.ToHttpResult();
+        })
+        .RequireAuthorization(SecurityExtensions.RegisteredUserPolicy)
+        .RequireRateLimiting(SecurityExtensions.FavoritesPolicy)
+        .WithSummary("Alterna la chincheta de interés sobre una oferta sin alterar el stock")
+        .Produces<SavedOfferToggleResultDto>(StatusCodes.Status200OK)
+        .ProducesProblem(StatusCodes.Status401Unauthorized)
+        .ProducesProblem(StatusCodes.Status404NotFound);
+
+        if (isV1) toggleSavedOffer.WithName("ToggleSavedOffer");
 
         // Spec 027: Registro de token de dispositivo para notificaciones push
         RouteHandlerBuilder registerDevice = group.MapPut("/device-token", async (
