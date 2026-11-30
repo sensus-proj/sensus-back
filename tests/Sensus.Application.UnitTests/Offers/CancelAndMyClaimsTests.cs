@@ -193,7 +193,7 @@ public class CancelAndMyClaimsTests
         rehydrated.OfferId.Should().Be(created.Value.OfferId);
 
         Guid merchantId = Guid.NewGuid();
-        Offer offer = Offer.Create(merchantId, "Pan", "Desc", 40m, 25, 12, Now.AddMinutes(-10), Now.AddHours(2), nowUtc: Now.AddMinutes(-20)).Value;
+        Offer offer = Offer.Create(merchantId, "Pan dulce", "Descripción válida", 40m, 25, 12, Now.AddMinutes(-10), Now.AddHours(2), nowUtc: Now.AddMinutes(-20)).Value;
         offer.EvaluateLowStockThresholdToNotify(12).Should().BeNull();
         offer.EvaluateLowStockThresholdToNotify(10).Should().Be(10);
         offer.EvaluateLowStockThresholdToNotify(9).Should().BeNull();
@@ -271,7 +271,7 @@ public class CancelAndMyClaimsTests
         // LowStockAlertNotifier single unit ("1 unidad disponible"), opt-out owner/prefs, invalid token deactivation
         Guid ownerId = Guid.NewGuid();
         Comercio comercio = Comercio.Create(ownerId, "Tienda X", "Dir 1", "06000", 19.4, -99.1, Now, MerchantCategory.Cafeterias).Value;
-        Offer lastOne = Offer.Create(comercio.Id, "Jugo", "Natural", 20m, 10, 1, Now.AddMinutes(-10), Now.AddHours(2), nowUtc: Now.AddMinutes(-20)).Value;
+        Offer lastOne = Offer.Create(comercio.Id, "Jugo natural", "Bebida natural fresca", 20m, 25, 1, Now.AddMinutes(-10), Now.AddHours(2), nowUtc: Now.AddMinutes(-20)).Value;
         offerRepo.GetByIdAsync(lastOne.Id, Arg.Any<CancellationToken>()).Returns(lastOne);
 
         var savedRepo = Substitute.For<ISavedOfferRepository>();
