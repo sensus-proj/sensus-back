@@ -16,7 +16,7 @@ public sealed class OfferClaimExpirationBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OfferClaimExpirationBackgroundService> _logger;
-    private readonly TimeSpan _checkInterval = TimeSpan.FromMinutes(5);
+    private readonly TimeSpan _checkInterval = TimeSpan.FromMinutes(1);
 
     public OfferClaimExpirationBackgroundService(
         IServiceScopeFactory scopeFactory,

@@ -290,12 +290,34 @@ public sealed class MongoOfferRepository : IOfferRepository
         var filter = Builders<OfferDocument>.Filter.Eq(o => o.Id, offerId);
         var update = Builders<OfferDocument>.Update.Inc(o => o.Stock, units);
 
-        UpdateResult result = await _context.Offers.UpdateOneAsync(
+        OfferDocument? updated = await _context.Offers.FindOneAndUpdateAsync(
             filter,
             update,
-            cancellationToken: cancellationToken);
+            new FindOneAndUpdateOptions<OfferDocument> { ReturnDocument = ReturnDocument.After },
+            cancellationToken);
 
-        return result.ModifiedCount == 1;
+        if (updated is null)
+        {
+            return false;
+        }
+
+        int? nextThreshold = Offer.ComputeThresholdForStock(updated.Stock);
+        if (updated.LastLowStockAlertThreshold != nextThreshold)
+        {
+            await UpdateLowStockThresholdAsync(offerId, nextThreshold, cancellationToken);
+        }
+
+        return true;
+    }
+
+    public async Task UpdateLowStockThresholdAsync(
+        Guid offerId,
+        int? threshold,
+        CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<OfferDocument>.Filter.Eq(o => o.Id, offerId);
+        var update = Builders<OfferDocument>.Update.Set(o => o.LastLowStockAlertThreshold, threshold);
+        await _context.Offers.UpdateOneAsync(filter, update, cancellationToken: cancellationToken);
     }
 
     /// <summary>

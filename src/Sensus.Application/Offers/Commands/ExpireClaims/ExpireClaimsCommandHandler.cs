@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Offers.DTOs;
+using Sensus.Application.Offers.Notifications;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Repositories;
@@ -15,19 +16,22 @@ public sealed class ExpireClaimsCommandHandler : IRequestHandler<ExpireClaimsCom
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ILogger<ExpireClaimsCommandHandler> _logger;
     private readonly ICacheService? _cacheService;
+    private readonly IClaimPushNotifier? _claimPushNotifier;
 
     public ExpireClaimsCommandHandler(
         IOfferClaimRepository offerClaimRepository,
         IOfferRepository offerRepository,
         IDateTimeProvider dateTimeProvider,
         ILogger<ExpireClaimsCommandHandler> logger,
-        ICacheService? cacheService = null)
+        ICacheService? cacheService = null,
+        IClaimPushNotifier? claimPushNotifier = null)
     {
         _offerClaimRepository = offerClaimRepository;
         _offerRepository = offerRepository;
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
         _cacheService = cacheService;
+        _claimPushNotifier = claimPushNotifier;
     }
 
     public async Task<Result<ExpireClaimsResultDto>> Handle(
@@ -60,9 +64,17 @@ public sealed class ExpireClaimsCommandHandler : IRequestHandler<ExpireClaimsCom
             }
         }
 
-        if (returnedUnits > 0)
+        if (returnedUnits > 0 && _cacheService is not null)
         {
             await _cacheService.InvalidateAsync(null, cancellationToken);
+        }
+
+        if (_claimPushNotifier is not null)
+        {
+            foreach (OfferClaim expiredClaim in expiredClaims)
+            {
+                await _claimPushNotifier.NotifyCancelledAsync(expiredClaim, automatic: true, cancellationToken);
+            }
         }
 
         _logger.LogInformation(

@@ -72,6 +72,11 @@ public interface IOfferRepository
         int units,
         CancellationToken cancellationToken = default);
 
+    Task UpdateLowStockThresholdAsync(
+        Guid offerId,
+        int? threshold,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
+
     /// <summary>
     /// Incrementa atómicamente el contador de vistas de la oferta (FR-032-03, CA-032-03).
     /// </summary>

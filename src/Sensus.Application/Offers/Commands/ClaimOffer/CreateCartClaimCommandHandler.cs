@@ -22,6 +22,7 @@ public sealed class CreateCartClaimCommandHandler : IRequestHandler<CreateCartCl
     private readonly IClaimPushNotifier? _claimPushNotifier;
     private readonly IOfferInteractionRecorder? _interactionRecorder;
     private readonly ILogger<CreateCartClaimCommandHandler>? _logger;
+    private readonly ILowStockAlertNotifier? _lowStockAlertNotifier;
 
     public CreateCartClaimCommandHandler(
         IOfferRepository offerRepository,
@@ -32,7 +33,8 @@ public sealed class CreateCartClaimCommandHandler : IRequestHandler<CreateCartCl
         ICacheService cacheService,
         IClaimPushNotifier? claimPushNotifier = null,
         IOfferInteractionRecorder? interactionRecorder = null,
-        ILogger<CreateCartClaimCommandHandler>? logger = null)
+        ILogger<CreateCartClaimCommandHandler>? logger = null,
+        ILowStockAlertNotifier? lowStockAlertNotifier = null)
     {
         _offerRepository = offerRepository;
         _offerClaimRepository = offerClaimRepository;
@@ -43,6 +45,7 @@ public sealed class CreateCartClaimCommandHandler : IRequestHandler<CreateCartCl
         _claimPushNotifier = claimPushNotifier;
         _interactionRecorder = interactionRecorder;
         _logger = logger;
+        _lowStockAlertNotifier = lowStockAlertNotifier;
     }
 
     public Task<Result<ClaimOfferResultDto>> Handle(
@@ -59,5 +62,6 @@ public sealed class CreateCartClaimCommandHandler : IRequestHandler<CreateCartCl
             _claimPushNotifier,
             _interactionRecorder,
             _logger,
-            cancellationToken);
+            cancellationToken,
+            _lowStockAlertNotifier);
 }

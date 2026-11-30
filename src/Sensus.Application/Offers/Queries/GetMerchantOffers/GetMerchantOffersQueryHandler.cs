@@ -90,10 +90,11 @@ public sealed class GetMerchantOffersQueryHandler
         if (_offerClaimRepository is not null && items.Count > 0)
         {
             // FR-037-03 y NFR-037-02: un único conteo batch para toda la página.
+            List<Guid> offerIds = items.Select(d => d.Id).ToList();
             IReadOnlyDictionary<Guid, OfferClaimCounts>? claimCounts =
-                await _offerClaimRepository.CountByOfferIdsAsync(
-                    items.Select(d => d.Id),
-                    cancellationToken);
+                await _offerClaimRepository.CountByOfferIdsAsync(offerIds, cancellationToken);
+            IReadOnlyDictionary<Guid, int>? reservedUnits =
+                await _offerClaimRepository.CountActiveReservedUnitsByOfferIdsAsync(offerIds, cancellationToken);
 
             items = items
                 .Select(d =>
@@ -102,11 +103,13 @@ public sealed class GetMerchantOffersQueryHandler
                                                claimCounts.TryGetValue(d.Id, out var found)
                         ? found
                         : OfferClaimCounts.Empty;
+                    int units = reservedUnits is not null && reservedUnits.TryGetValue(d.Id, out int u) ? u : 0;
 
                     return d with
                     {
                         ActiveClaimsCount = metrics.ActiveClaims,
-                        RedemptionsCount = metrics.Redemptions
+                        RedemptionsCount = metrics.Redemptions,
+                        ReservedUnits = units
                     };
                 })
                 .ToList();

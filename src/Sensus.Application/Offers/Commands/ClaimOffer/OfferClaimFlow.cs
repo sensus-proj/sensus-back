@@ -31,7 +31,8 @@ internal static class OfferClaimFlow
         IClaimPushNotifier? claimPushNotifier,
         IOfferInteractionRecorder? interactionRecorder,
         ILogger? logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ILowStockAlertNotifier? lowStockAlertNotifier = null)
     {
         if (string.IsNullOrWhiteSpace(currentUserService.UserId) ||
             !Guid.TryParse(currentUserService.UserId, out Guid userId))
@@ -150,6 +151,13 @@ internal static class OfferClaimFlow
         if (claimPushNotifier is not null)
         {
             await claimPushNotifier.NotifyAsync(claim, cancellationToken);
+        }
+
+        if (lowStockAlertNotifier is not null)
+        {
+            await lowStockAlertNotifier.EvaluateAndNotifyAsync(
+                resolvedOffers.Select(pair => pair.Offer.Id),
+                cancellationToken);
         }
 
         if (!currentUserService.IsGuest && interactionRecorder is not null)

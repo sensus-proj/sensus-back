@@ -14,7 +14,12 @@ public sealed record OfferClaimDetailDto(
     DateTime ExpiresAtUtc,
     string? QrPayload,
     int TotalUnits = 1,
-    IReadOnlyList<OfferClaimItemDto>? Items = null);
+    IReadOnlyList<OfferClaimItemDto>? Items = null,
+    string? StoreName = null,
+    string? OfferTitle = null,
+    string? ImageUrl = null,
+    decimal? UnitPrice = null,
+    string? Code = null);
 
 /// <summary>
 /// Resultado de crear un apartado (FR-033-04).

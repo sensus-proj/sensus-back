@@ -27,6 +27,15 @@ public interface IOfferClaimRepository
             Task.FromResult<IReadOnlyDictionary<Guid, OfferClaimCounts>>(
                 new Dictionary<Guid, OfferClaimCounts>());
 
+    /// <summary>
+    /// Suma las unidades actualmente apartadas (apartados activos y vigentes) por oferta.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, int>> CountActiveReservedUnitsByOfferIdsAsync(
+        IEnumerable<Guid> offerIds,
+        CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, int>>(
+                new Dictionary<Guid, int>());
+
     Task<OfferClaim?> GetActiveByUserAndOfferAsync(
         Guid userId,
         Guid offerId,
@@ -57,6 +66,16 @@ public interface IOfferClaimRepository
         Guid merchantId,
         DateTime nowUtc,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cancelación manual atómica por el comprador propietario: solo transiciona de Active a Cancelled si sigue vigente.
+    /// </summary>
+    Task<bool> TryCancelAsync(
+        Guid claimId,
+        Guid userId,
+        DateTime cancelledAtUtc,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(false);
 
     /// <summary>
     /// Marca como expirados los apartados activos cuya vigencia terminó y devuelve los afectados

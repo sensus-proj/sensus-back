@@ -20,4 +20,5 @@ public sealed record FavoriteOfferDto(
     double? Latitude = null,
     double? Longitude = null,
     int LikesCount = 0,
-    DateTime FavoritedAtUtc = default);
+    DateTime FavoritedAtUtc = default,
+    int ReservedUnits = 0);

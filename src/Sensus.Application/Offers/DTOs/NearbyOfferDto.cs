@@ -22,4 +22,5 @@ public sealed record NearbyOfferDto(
     double? Latitude = null,
     double? Longitude = null,
     int LikesCount = 0,
-    bool IsLikedByMe = false);
+    bool IsLikedByMe = false,
+    int ReservedUnits = 0);

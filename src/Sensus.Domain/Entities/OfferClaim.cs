@@ -9,8 +9,8 @@ namespace Sensus.Domain.Entities;
 /// </summary>
 public class OfferClaim : BaseAuditableEntity, IAggregateRoot
 {
-    /// <summary>Vigencia por defecto del apartado (FR-033-05).</summary>
-    public static readonly TimeSpan DefaultLifetime = TimeSpan.FromHours(24);
+    /// <summary>Vigencia por defecto del apartado (15 minutos).</summary>
+    public static readonly TimeSpan DefaultLifetime = TimeSpan.FromMinutes(15);
 
     public Guid UserId { get; private set; }
     public Guid OfferId { get; private set; }
@@ -19,6 +19,7 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
     public OfferClaimStatus Status { get; private set; }
     public DateTime ExpiresAtUtc { get; private set; }
     public DateTime? RedeemedAtUtc { get; private set; }
+    public DateTime? CancelledAtUtc { get; private set; }
 
     private OfferClaim() : base()
     {
@@ -98,7 +99,7 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
 
     /// <summary>
     /// Reconstituye un apartado desde persistencia.
-    private static readonly TimeSpan DefaultCartLifetime = TimeSpan.FromHours(24);
+    private static readonly TimeSpan DefaultCartLifetime = TimeSpan.FromMinutes(15);
 
     public IReadOnlyList<OfferClaimItem> Items { get; private set; } = [];
 
@@ -202,7 +203,8 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
         DateTime expiresAtUtc,
         DateTime? redeemedAtUtc,
         DateTime createdAtUtc,
-        IReadOnlyList<OfferClaimItem>? items = null)
+        IReadOnlyList<OfferClaimItem>? items = null,
+        DateTime? cancelledAtUtc = null)
     {
         IReadOnlyList<OfferClaimItem> resolvedItems = items is { Count: > 0 }
             ? items.ToList().AsReadOnly()
@@ -219,7 +221,8 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
             redeemedAtUtc,
             createdAtUtc)
         {
-            Items = resolvedItems
+            Items = resolvedItems,
+            CancelledAtUtc = cancelledAtUtc
         };
     }
 
@@ -261,6 +264,12 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
                 Error.Conflict("OfferClaim.AlreadyExpired", "El apartado ya expiró."));
         }
 
+        if (Status == OfferClaimStatus.Cancelled)
+        {
+            return Result.Failure(
+                Error.Conflict("OfferClaim.AlreadyCancelled", "El apartado fue cancelado."));
+        }
+
         if (merchantId != MerchantId)
         {
             return Result.Failure(
@@ -276,6 +285,35 @@ public class OfferClaim : BaseAuditableEntity, IAggregateRoot
 
         Status = OfferClaimStatus.Redeemed;
         RedeemedAtUtc = nowUtc.ToUniversalTime();
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Cancela manualmente el apartado si aún está activo y dentro de vigencia.
+    /// </summary>
+    public Result Cancel(Guid actorUserId, DateTime nowUtc)
+    {
+        if (actorUserId == Guid.Empty || actorUserId != UserId)
+        {
+            return Result.Failure(
+                Error.Forbidden("OfferClaim.NotClaimOwner", "No tienes permiso para cancelar este apartado."));
+        }
+
+        if (Status != OfferClaimStatus.Active)
+        {
+            return Result.Failure(
+                Error.Conflict("OfferClaim.NotActive", "Solo se pueden cancelar apartados activos."));
+        }
+
+        if (nowUtc >= ExpiresAtUtc)
+        {
+            Status = OfferClaimStatus.Expired;
+            return Result.Failure(
+                Error.Conflict("OfferClaim.AlreadyExpired", "El apartado ya venció."));
+        }
+
+        Status = OfferClaimStatus.Cancelled;
+        CancelledAtUtc = DateTime.SpecifyKind(nowUtc.ToUniversalTime(), DateTimeKind.Utc);
         return Result.Success();
     }
 

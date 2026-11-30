@@ -28,7 +28,8 @@ public sealed record MerchantOfferDto(
     bool IsLikedByMe,
     int ActiveClaimsCount,
     int RedemptionsCount,
-    int ViewsCount)
+    int ViewsCount,
+    int ReservedUnits = 0)
     : OfferDto(
         Id,
         MerchantId,
@@ -49,4 +50,5 @@ public sealed record MerchantOfferDto(
         Version,
         Category,
         LikesCount,
-        IsLikedByMe);
+        IsLikedByMe,
+        ReservedUnits);

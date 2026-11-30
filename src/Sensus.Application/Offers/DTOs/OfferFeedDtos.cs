@@ -15,7 +15,8 @@ public sealed record OfferFeedItemDto(
     DateTime ExpiresAtUtc,
     Guid MerchantId,
     string MerchantName,
-    string Slot);
+    string Slot,
+    int ReservedUnits = 0);
 
 /// <summary>
 /// Página del feed de promociones con instantánea para paginación estable (Spec 042).
