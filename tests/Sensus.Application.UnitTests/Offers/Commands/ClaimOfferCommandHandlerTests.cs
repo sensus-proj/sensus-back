@@ -60,7 +60,7 @@ public class ClaimOfferCommandHandlerTests
         result.Value.OfferId.Should().Be(offer.Id);
         result.Value.Code.Should().Be("v1.code");
         result.Value.QrPayload.Should().Be("v1.code");
-        result.Value.ExpiresAtUtc.Should().Be(Now.AddHours(24));
+        result.Value.ExpiresAtUtc.Should().Be(Now.AddMinutes(15));
 
         await _offerClaimRepository.Received(1).TryAddAsync(
             Arg.Is<OfferClaim>(c => c.CodeHash == "hash" && c.UserId == UserId),

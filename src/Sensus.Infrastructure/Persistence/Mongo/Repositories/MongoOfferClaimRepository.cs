@@ -91,6 +91,56 @@ public sealed class MongoOfferClaimRepository : IOfferClaimRepository
             kvp => new OfferClaimCounts(kvp.Value.Active, kvp.Value.Redeemed));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountActiveReservedUnitsByOfferIdsAsync(
+        IEnumerable<Guid> offerIds,
+        CancellationToken cancellationToken = default)
+    {
+        List<Guid> ids = offerIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, int>();
+        }
+
+        DateTime nowUtc = DateTime.UtcNow;
+        var filter = Builders<OfferClaimDocument>.Filter.And(
+            BuildOfferBatchFilter(ids),
+            Builders<OfferClaimDocument>.Filter.Eq(c => c.Status, OfferClaimStatus.Active.ToString()),
+            Builders<OfferClaimDocument>.Filter.Gt(c => c.ExpiresAtUtc, nowUtc));
+
+        List<OfferClaimDocument> activeClaims = await _context.OfferClaims
+            .Find(filter)
+            .Project(Builders<OfferClaimDocument>.Projection
+                .Exclude(c => c.Id)
+                .Include(c => c.OfferId)
+                .Include(c => c.Items))
+            .As<OfferClaimDocument>()
+            .ToListAsync(cancellationToken);
+
+        var idSet = ids.ToHashSet();
+        var units = new Dictionary<Guid, int>();
+        foreach (OfferClaimDocument claim in activeClaims)
+        {
+            if (claim.Items is { Count: > 0 })
+            {
+                foreach (OfferClaimItemDocument item in claim.Items)
+                {
+                    if (!idSet.Contains(item.OfferId))
+                    {
+                        continue;
+                    }
+
+                    units[item.OfferId] = units.GetValueOrDefault(item.OfferId) + Math.Max(1, item.Quantity);
+                }
+            }
+            else if (idSet.Contains(claim.OfferId))
+            {
+                units[claim.OfferId] = units.GetValueOrDefault(claim.OfferId) + 1;
+            }
+        }
+
+        return units;
+    }
+
     public async Task<OfferClaim?> GetActiveByUserAndOfferAsync(
         Guid userId,
         Guid offerId,
@@ -227,6 +277,31 @@ public sealed class MongoOfferClaimRepository : IOfferClaimRepository
             cancellationToken: cancellationToken);
 
         return redeemed is not null;
+    }
+
+    public async Task<bool> TryCancelAsync(
+        Guid claimId,
+        Guid userId,
+        DateTime cancelledAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime utcNow = DateTime.SpecifyKind(cancelledAtUtc.ToUniversalTime(), DateTimeKind.Utc);
+        var filter = Builders<OfferClaimDocument>.Filter.And(
+            Builders<OfferClaimDocument>.Filter.Eq(c => c.Id, claimId),
+            Builders<OfferClaimDocument>.Filter.Eq(c => c.UserId, userId),
+            Builders<OfferClaimDocument>.Filter.Eq(c => c.Status, OfferClaimStatus.Active.ToString()),
+            Builders<OfferClaimDocument>.Filter.Gt(c => c.ExpiresAtUtc, utcNow));
+
+        var update = Builders<OfferClaimDocument>.Update
+            .Set(c => c.Status, OfferClaimStatus.Cancelled.ToString())
+            .Set(c => c.CancelledAtUtc, utcNow);
+
+        OfferClaimDocument? cancelled = await _context.OfferClaims.FindOneAndUpdateAsync(
+            filter,
+            update,
+            cancellationToken: cancellationToken);
+
+        return cancelled is not null;
     }
 
     public async Task<IReadOnlyList<OfferClaim>> ExpireClaimsAsync(

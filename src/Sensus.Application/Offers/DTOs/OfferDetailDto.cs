@@ -27,4 +27,5 @@ public sealed record OfferDetailDto(
     DateTime CreatedAtUtc,
     DateTime? LastModifiedAtUtc,
     int LikesCount = 0,
-    bool IsLikedByMe = false);
+    bool IsLikedByMe = false,
+    int ReservedUnits = 0);

@@ -9,13 +9,13 @@ public class OfferClaimTests
     private static readonly DateTime Now = new(2026, 11, 13, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void Create_ShouldCreateActiveClaimWith24HourLifetime()
+    public void Create_ShouldCreateActiveClaimWith15MinuteLifetime()
     {
         var result = OfferClaim.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Status.Should().Be(OfferClaimStatus.Active);
-        result.Value.ExpiresAtUtc.Should().Be(Now.AddHours(24));
+        result.Value.ExpiresAtUtc.Should().Be(Now.AddMinutes(15));
         result.Value.CodeHash.Should().BeEmpty();
     }
 
@@ -61,20 +61,20 @@ public class OfferClaimTests
     {
         OfferClaim claim = CreateClaim();
 
-        var result = claim.Redeem(claim.MerchantId, Now.AddHours(1));
+        var result = claim.Redeem(claim.MerchantId, Now.AddMinutes(5));
 
         result.IsSuccess.Should().BeTrue();
         claim.Status.Should().Be(OfferClaimStatus.Redeemed);
-        claim.RedeemedAtUtc.Should().Be(Now.AddHours(1));
+        claim.RedeemedAtUtc.Should().Be(Now.AddMinutes(5));
     }
 
     [Fact]
     public void Redeem_ShouldFail_WhenAlreadyRedeemed()
     {
         OfferClaim claim = CreateClaim();
-        claim.Redeem(claim.MerchantId, Now.AddHours(1));
+        claim.Redeem(claim.MerchantId, Now.AddMinutes(5));
 
-        var result = claim.Redeem(claim.MerchantId, Now.AddHours(2));
+        var result = claim.Redeem(claim.MerchantId, Now.AddMinutes(10));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("OfferClaim.AlreadyRedeemed");
@@ -85,7 +85,7 @@ public class OfferClaimTests
     {
         OfferClaim claim = CreateClaim();
 
-        var result = claim.Redeem(Guid.NewGuid(), Now.AddHours(1));
+        var result = claim.Redeem(Guid.NewGuid(), Now.AddMinutes(5));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("OfferClaim.NotOwner");
@@ -97,7 +97,7 @@ public class OfferClaimTests
     {
         OfferClaim claim = CreateClaim();
 
-        var result = claim.Redeem(claim.MerchantId, Now.AddHours(25));
+        var result = claim.Redeem(claim.MerchantId, Now.AddMinutes(16));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("OfferClaim.Expired");
@@ -109,7 +109,7 @@ public class OfferClaimTests
     {
         OfferClaim claim = CreateClaim();
 
-        var result = claim.Expire(Now.AddHours(1));
+        var result = claim.Expire(Now.AddMinutes(5));
 
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("OfferClaim.NotYetExpired");
@@ -120,7 +120,7 @@ public class OfferClaimTests
     {
         OfferClaim claim = CreateClaim();
 
-        var result = claim.Expire(Now.AddHours(25));
+        var result = claim.Expire(Now.AddMinutes(16));
 
         result.IsSuccess.Should().BeTrue();
         claim.Status.Should().Be(OfferClaimStatus.Expired);

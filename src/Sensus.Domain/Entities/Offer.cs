@@ -35,6 +35,12 @@ public class Offer : BaseAuditableEntity, IAggregateRoot
     /// <summary>Próximo instante UTC elegible para re-moderar si está en PendingModeration.</summary>
     public DateTime? NextModerationRetryAtUtc { get; private set; }
 
+    /// <summary>Umbrales escalonados para alertas de stock bajo (10, 5, 2 y 1 unidades).</summary>
+    public static readonly int[] LowStockAlertThresholds = [10, 5, 2, 1];
+
+    /// <summary>Último umbral notificado para evitar alertas duplicadas mientras no se reponga stock.</summary>
+    public int? LastLowStockAlertThreshold { get; private set; }
+
     // Constructor privado para persistencia / deserialización
     private Offer() : base()
     {
@@ -190,7 +196,8 @@ public class Offer : BaseAuditableEntity, IAggregateRoot
         int version = 1,
         string? category = null,
         int moderationRetryCount = 0,
-        DateTime? nextModerationRetryAtUtc = null)
+        DateTime? nextModerationRetryAtUtc = null,
+        int? lastLowStockAlertThreshold = null)
     {
         Offer offer = new(
             id,
@@ -214,7 +221,8 @@ public class Offer : BaseAuditableEntity, IAggregateRoot
             ViewCount = viewCount,
             Version = version,
             ModerationRetryCount = moderationRetryCount,
-            NextModerationRetryAtUtc = nextModerationRetryAtUtc
+            NextModerationRetryAtUtc = nextModerationRetryAtUtc,
+            LastLowStockAlertThreshold = lastLowStockAlertThreshold
         };
 
         return offer;
@@ -600,8 +608,48 @@ public class Offer : BaseAuditableEntity, IAggregateRoot
         }
 
         Stock += units;
+        LastLowStockAlertThreshold = ComputeThresholdForStock(Stock);
         return Result.Success();
     }
+
+    /// <summary>
+    /// Evalúa si el stock actual cruzó un nuevo umbral (10, 5, 2, 1) por debajo del último notificado.
+    /// </summary>
+    public int? EvaluateLowStockThresholdToNotify(int currentStock)
+    {
+        if (currentStock <= 0)
+        {
+            return null;
+        }
+
+        int? reached = LowStockAlertThresholds
+            .Where(threshold => currentStock <= threshold)
+            .OrderBy(threshold => threshold)
+            .Cast<int?>()
+            .FirstOrDefault();
+
+        if (reached is null)
+        {
+            return null;
+        }
+
+        if (LastLowStockAlertThreshold is not null && reached.Value >= LastLowStockAlertThreshold.Value)
+        {
+            return null;
+        }
+
+        LastLowStockAlertThreshold = reached.Value;
+        return reached.Value;
+    }
+
+    public static int? ComputeThresholdForStock(int stock) =>
+        stock <= 0
+            ? 1
+            : LowStockAlertThresholds
+                .Where(threshold => stock <= threshold)
+                .OrderBy(threshold => threshold)
+                .Cast<int?>()
+                .FirstOrDefault();
 
     /// <summary>
     /// Incrementa el contador de vistas cuando la deduplicación diaria confirma una vista nueva

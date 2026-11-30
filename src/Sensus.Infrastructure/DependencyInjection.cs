@@ -251,6 +251,7 @@ public static class DependencyInjection
         services.AddScoped<ISharedOfferRepository, MongoSharedOfferRepository>();
         services.AddScoped<IOfferLikeRepository, MongoOfferLikeRepository>();
         services.AddScoped<IOfferFavoriteRepository, MongoOfferFavoriteRepository>();
+        services.AddScoped<ISavedOfferRepository, MongoSavedOfferRepository>();
         services.AddScoped<IStoreReviewRepository, MongoStoreReviewRepository>();
         services.AddScoped<IFeedPostRepository, MongoFeedPostRepository>();
         services.AddScoped<IFeedCommentRepository, MongoFeedCommentRepository>();

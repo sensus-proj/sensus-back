@@ -31,19 +31,22 @@ public sealed class GetNearbyOffersQueryHandler
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ICacheService? _cacheService;
     private readonly IOfferLikeRepository? _offerLikeRepository;
+    private readonly IOfferClaimRepository? _offerClaimRepository;
 
     public GetNearbyOffersQueryHandler(
         IOfferRepository offerRepository,
         ICurrentUserService currentUserService,
         IDateTimeProvider dateTimeProvider,
         ICacheService? cacheService = null,
-        IOfferLikeRepository? offerLikeRepository = null)
+        IOfferLikeRepository? offerLikeRepository = null,
+        IOfferClaimRepository? offerClaimRepository = null)
     {
         _offerRepository = offerRepository;
         _currentUserService = currentUserService;
         _dateTimeProvider = dateTimeProvider;
         _cacheService = cacheService;
         _offerLikeRepository = offerLikeRepository;
+        _offerClaimRepository = offerClaimRepository;
     }
 
     public async Task<Result<PagedResult<NearbyOfferDto>>> Handle(
@@ -123,24 +126,31 @@ public sealed class GetNearbyOffersQueryHandler
         PagedResult<NearbyOfferDto> page,
         CancellationToken cancellationToken)
     {
-        if (_offerLikeRepository is null || page.Items.Count == 0)
+        if (page.Items.Count == 0 || (_offerLikeRepository is null && _offerClaimRepository is null))
         {
             return page;
         }
 
-        // FR-057-02: Enriquecer ofertas cercanas con likes públicos reales.
+        // FR-057-02: Enriquecer ofertas cercanas con likes públicos y unidades apartadas reales.
         var offerIds = page.Items.Select(o => o.Id).ToList();
-        var counts = await _offerLikeRepository.CountByOfferIdsAsync(offerIds, cancellationToken) ?? [];
-        HashSet<Guid> likedByMe = (!_currentUserService.IsGuest
+        var counts = _offerLikeRepository is not null
+            ? (await _offerLikeRepository.CountByOfferIdsAsync(offerIds, cancellationToken) ?? [])
+            : new Dictionary<Guid, int>();
+        HashSet<Guid> likedByMe = (_offerLikeRepository is not null
+            && !_currentUserService.IsGuest
             && Guid.TryParse(_currentUserService.UserId, out Guid userId)
             ? await _offerLikeRepository.GetLikedOfferIdsAsync(userId, offerIds, cancellationToken)
             : null) ?? [];
+        IReadOnlyDictionary<Guid, int>? reservedUnits = _offerClaimRepository is not null
+            ? await _offerClaimRepository.CountActiveReservedUnitsByOfferIdsAsync(offerIds, cancellationToken)
+            : null;
 
         var enriched = page.Items
             .Select(item => item with
             {
                 LikesCount = counts.GetValueOrDefault(item.Id, 0),
                 IsLikedByMe = likedByMe.Contains(item.Id),
+                ReservedUnits = reservedUnits is not null && reservedUnits.TryGetValue(item.Id, out int u) ? u : 0
             })
             .ToList();
 

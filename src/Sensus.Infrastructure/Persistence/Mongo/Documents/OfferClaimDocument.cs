@@ -38,6 +38,10 @@ public sealed class OfferClaimDocument
     [BsonElement("redeemedAtUtc")]
     public DateTime? RedeemedAtUtc { get; set; }
 
+    [BsonElement("cancelledAtUtc")]
+    [BsonIgnoreIfNull]
+    public DateTime? CancelledAtUtc { get; set; }
+
     [BsonElement("createdAtUtc")]
     public DateTime CreatedAtUtc { get; set; }
 
@@ -72,6 +76,7 @@ public sealed class OfferClaimDocument
             Status = claim.Status.ToString(),
             ExpiresAtUtc = claim.ExpiresAtUtc,
             RedeemedAtUtc = claim.RedeemedAtUtc,
+            CancelledAtUtc = claim.CancelledAtUtc,
             CreatedAtUtc = claim.CreatedAtUtc,
             OfferIds = itemDocs.Select(i => i.OfferId).Distinct().ToList(),
             Items = itemDocs
@@ -98,7 +103,8 @@ public sealed class OfferClaimDocument
             ExpiresAtUtc,
             RedeemedAtUtc,
             CreatedAtUtc,
-            items);
+            items,
+            CancelledAtUtc);
     }
 }
 

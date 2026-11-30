@@ -19,6 +19,7 @@ public sealed class ClaimOfferCommandHandler : IRequestHandler<ClaimOfferCommand
     private readonly ICacheService? _cacheService;
     private readonly IClaimPushNotifier? _claimPushNotifier;
     private readonly IOfferInteractionRecorder? _interactionRecorder;
+    private readonly ILowStockAlertNotifier? _lowStockAlertNotifier;
 
     public ClaimOfferCommandHandler(
         IOfferRepository offerRepository,
@@ -28,7 +29,8 @@ public sealed class ClaimOfferCommandHandler : IRequestHandler<ClaimOfferCommand
         IDateTimeProvider dateTimeProvider,
         ICacheService? cacheService = null,
         IClaimPushNotifier? claimPushNotifier = null,
-        IOfferInteractionRecorder? interactionRecorder = null)
+        IOfferInteractionRecorder? interactionRecorder = null,
+        ILowStockAlertNotifier? lowStockAlertNotifier = null)
     {
         _offerRepository = offerRepository;
         _offerClaimRepository = offerClaimRepository;
@@ -38,6 +40,7 @@ public sealed class ClaimOfferCommandHandler : IRequestHandler<ClaimOfferCommand
         _cacheService = cacheService;
         _claimPushNotifier = claimPushNotifier;
         _interactionRecorder = interactionRecorder;
+        _lowStockAlertNotifier = lowStockAlertNotifier;
     }
 
     public Task<Result<ClaimOfferResultDto>> Handle(
@@ -54,5 +57,6 @@ public sealed class ClaimOfferCommandHandler : IRequestHandler<ClaimOfferCommand
             _claimPushNotifier,
             _interactionRecorder,
             null,
-            cancellationToken);
+            cancellationToken,
+            _lowStockAlertNotifier);
 }

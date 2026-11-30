@@ -82,6 +82,7 @@ builder.Services.AddScoped<IModerationEvidenceStore>(services =>
             : System.Diagnostics.Activity.Current?.TraceId.ToString() ?? Guid.NewGuid().ToString("D"));
 });
 builder.Services.AddScoped<IClaimPushNotifier, ClaimPushNotifier>();
+builder.Services.AddScoped<ILowStockAlertNotifier, LowStockAlertNotifier>();
 builder.Services.AddScoped<IClaimPushReceiptStore, MongoClaimPushReceiptStore>();
 builder.Services.AddScoped<INearbyOfferNotifier, NearbyOfferNotifier>();
 builder.Services.AddOptions<NearbyOfferAlertSettings>()
