@@ -96,4 +96,88 @@ public sealed class ClaimPushNotifierTests
         await devices.Received(1).DeactivateByTokenAsync(buyerDevice.Id, buyerDevice.Token, Arg.Any<CancellationToken>());
         await devices.DidNotReceive().DeactivateByTokenAsync(merchantDevice.Id, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)]
+    public async Task NotifyCancelledAsync_DispatchesExpectedEventTypesAndHandlesPreferences(
+        bool automatic,
+        bool buyerEnabled,
+        bool merchantEnabled)
+    {
+        DateTime now = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        var buyerId = Guid.NewGuid();
+        var merchantUserId = Guid.NewGuid();
+        Comercio merchant = Comercio.Create(merchantUserId, "Panadería", "Calle 1", "06000", 19.4, -99.1).Value;
+        OfferClaim claim = OfferClaim.CreateCart(
+            buyerId,
+            merchant.Id,
+            [new OfferClaimItem(Guid.NewGuid(), 2, "Concha", 15m)],
+            now).Value;
+        Device buyerDevice = Device.Create(buyerId, "buyer", "Android", "buyer-cancel-tok", now);
+        Device merchantDevice = Device.Create(merchantUserId, "merchant", "Android", "merchant-cancel-tok", now);
+
+        var merchants = Substitute.For<IComercioRepository>();
+        var preferences = Substitute.For<INotificationSettingsRepository>();
+        var devices = Substitute.For<IDeviceRepository>();
+        var receipts = Substitute.For<IClaimPushReceiptStore>();
+        var dispatcher = Substitute.For<IPushDispatcher>();
+
+        merchants.GetByIdAsync(merchant.Id, Arg.Any<CancellationToken>()).Returns(merchant);
+        SetupRecipient(buyerDevice, buyerEnabled);
+        SetupRecipient(merchantDevice, merchantEnabled);
+        dispatcher.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
+                Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+            .Returns(PushResult.InvalidToken);
+
+        var notifier = new ClaimPushNotifier(
+            merchants, preferences, devices, receipts, dispatcher, NullLogger<ClaimPushNotifier>.Instance);
+
+        await notifier.NotifyCancelledAsync(claim, automatic, CancellationToken.None);
+
+        string expectedBuyerType = automatic ? "claim_expired" : "claim_cancelled";
+        string expectedMerchantType = automatic ? "merchant_claim_expired" : "merchant_claim_cancelled";
+
+        await dispatcher.Received(buyerEnabled ? 1 : 0).SendAsync(
+            buyerDevice.Token, Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<IReadOnlyDictionary<string, string>>(d => d["type"] == expectedBuyerType),
+            Arg.Any<CancellationToken>());
+        await dispatcher.Received(merchantEnabled ? 1 : 0).SendAsync(
+            merchantDevice.Token, Arg.Any<string>(), Arg.Any<string>(),
+            Arg.Is<IReadOnlyDictionary<string, string>>(d => d["type"] == expectedMerchantType),
+            Arg.Any<CancellationToken>());
+
+        void SetupRecipient(Device device, bool enabled)
+        {
+            var settings = NotificationSettings.CreateDefaults(device.UserId);
+            settings.Update(enabled, null, null, null);
+            preferences.GetByUserIdAsync(device.UserId, Arg.Any<CancellationToken>()).Returns(settings);
+            devices.GetActiveByUserAsync(device.UserId, Arg.Any<CancellationToken>()).Returns([device]);
+        }
+    }
+
+    [Fact]
+    public async Task NotifyCancelledAsync_ContainsExceptionsWhenRepositoriesFail()
+    {
+        DateTime now = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
+        OfferClaim claim = OfferClaim.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), now).Value;
+
+        var merchants = Substitute.For<IComercioRepository>();
+        var preferences = Substitute.For<INotificationSettingsRepository>();
+        var devices = Substitute.For<IDeviceRepository>();
+        var receipts = Substitute.For<IClaimPushReceiptStore>();
+        var dispatcher = Substitute.For<IPushDispatcher>();
+
+        merchants.GetByIdAsync(claim.MerchantId, Arg.Any<CancellationToken>())
+            .Returns<Comercio?>(_ => throw new InvalidOperationException("boom"));
+        preferences.GetByUserIdAsync(claim.UserId, Arg.Any<CancellationToken>())
+            .Returns<NotificationSettings?>(_ => throw new InvalidOperationException("boom"));
+
+        var notifier = new ClaimPushNotifier(
+            merchants, preferences, devices, receipts, dispatcher, NullLogger<ClaimPushNotifier>.Instance);
+
+        Func<Task> act = () => notifier.NotifyCancelledAsync(claim, automatic: true, CancellationToken.None);
+        await act.Should().NotThrowAsync();
+    }
 }
