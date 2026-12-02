@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -15,6 +16,7 @@ using Sensus.Application.Common.Moderation;
 using Sensus.Application.Friends.Queries.GetFriendsActivity;
 using Sensus.Application.Offers.Notifications;
 using Sensus.Application.Users.Commands.NotificationLocation;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Enums;
 using Sensus.Domain.Repositories;
 using Sensus.Infrastructure;
@@ -178,6 +180,25 @@ builder.Services.AddAuthentication(options =>
                 return;
             }
 
+            var cancellationToken = context.HttpContext.RequestAborted;
+            var cacheService = context.HttpContext.RequestServices.GetService<ICacheService>();
+            var path = context.HttpContext.Request.Path.Value ?? string.Empty;
+            var isLogoutPath = path.EndsWith("/auth/logout", StringComparison.OrdinalIgnoreCase);
+
+            var jti = userPrincipal.FindFirstValue(JwtRegisteredClaimNames.Jti) ??
+                      userPrincipal.FindFirstValue("jti");
+            if (!isLogoutPath && cacheService is not null && !string.IsNullOrWhiteSpace(jti))
+            {
+                bool isRevoked = await cacheService.GetAsync<bool>(
+                    JwtCacheKeys.RevokedToken(jti),
+                    cancellationToken);
+                if (isRevoked)
+                {
+                    context.Fail("El token JWT ha sido revocado.");
+                    return;
+                }
+            }
+
             var isGuest = userPrincipal.IsInRole(RoleType.Invitado);
             if (isGuest)
             {
@@ -194,11 +215,36 @@ builder.Services.AddAuthentication(options =>
                 return;
             }
 
-            var userRepository = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
-            var user = await userRepository.GetByIdAsync(userId, context.HttpContext.RequestAborted);
+            // Caché Redis/Valkey del SecurityStamp y estado de sesión con fallback transparente a MongoDB.
+            var sessionSnapshot = cacheService is not null
+                ? await cacheService.GetAsync<JwtUserValidationSnapshot>(
+                    JwtCacheKeys.UserState(userId),
+                    cancellationToken)
+                : null;
+
+            if (sessionSnapshot is null)
+            {
+                var userRepository = context.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
+                var user = await userRepository.GetByIdAsync(userId, cancellationToken);
+                if (user is null)
+                {
+                    context.Fail("El usuario no existe o se encuentra inactivo.");
+                    return;
+                }
+
+                sessionSnapshot = JwtUserValidationSnapshot.FromUser(user);
+                if (cacheService is not null && !sessionSnapshot.IsDeleted && sessionSnapshot.Estatus)
+                {
+                    await cacheService.SetForEntityAsync(
+                        JwtCacheKeys.UserState(userId),
+                        sessionSnapshot,
+                        JwtCacheKeys.EntityName,
+                        cancellationToken);
+                }
+            }
 
             // Spec 060 (FR-060-02, NFR-060-01): la baja lógica revoca los tokens ya emitidos sin esperar a su expiración.
-            if (user is null || user.IsDeleted || !user.Estatus)
+            if (sessionSnapshot.IsDeleted || !sessionSnapshot.Estatus)
             {
                 context.Fail("El usuario no existe o se encuentra inactivo.");
                 return;
@@ -206,15 +252,13 @@ builder.Services.AddAuthentication(options =>
 
             // Spec 020 (FR-020-04, NFR-020-01): una sanción vigente invalida de inmediato los tokens ya emitidos.
             var clock = context.HttpContext.RequestServices.GetRequiredService<IDateTimeProvider>();
-            if (user.IsSuspended(clock.UtcNow))
+            if (sessionSnapshot.IsSuspended(clock.UtcNow))
             {
                 context.Fail("La cuenta se encuentra suspendida por una sanción.");
                 return;
             }
 
             var tokenSecurityStamp = userPrincipal.FindFirstValue(JwtTokenGenerator.SecurityStampClaimType);
-            var path = context.HttpContext.Request.Path.Value ?? string.Empty;
-            var isLogoutPath = path.EndsWith("/auth/logout", StringComparison.OrdinalIgnoreCase);
 
             // Spec 062 (FR-062-04): un token de desafío MFA solo es válido contra POST /api/v1/auth/mfa/verify.
             var tokenUse = userPrincipal.FindFirstValue(JwtTokenGenerator.TokenUseClaimType);
@@ -228,7 +272,7 @@ builder.Services.AddAuthentication(options =>
                 }
             }
 
-            if (!isLogoutPath && tokenSecurityStamp is not null && !string.Equals(tokenSecurityStamp, user.SecurityStamp, StringComparison.Ordinal))
+            if (!isLogoutPath && tokenSecurityStamp is not null && !string.Equals(tokenSecurityStamp, sessionSnapshot.SecurityStamp, StringComparison.Ordinal))
             {
                 context.Fail("La sesión ha sido revocada o la contraseña fue restablecida.");
             }

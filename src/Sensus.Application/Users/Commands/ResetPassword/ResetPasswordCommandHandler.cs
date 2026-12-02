@@ -1,5 +1,6 @@
 using MediatR;
 using Sensus.Application.Common.Interfaces;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Repositories;
@@ -12,17 +13,20 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
     private readonly IPasswordResetTokenRepository _tokenRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ICacheService? _cacheService;
 
     public ResetPasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordResetTokenRepository tokenRepository,
         IPasswordHasher passwordHasher,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ICacheService? cacheService = null)
     {
         _userRepository = userRepository;
         _tokenRepository = tokenRepository;
         _passwordHasher = passwordHasher;
         _dateTimeProvider = dateTimeProvider;
+        _cacheService = cacheService;
     }
 
     public async Task<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
@@ -58,6 +62,7 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
         user.UpdatePassword(newHash);
 
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _cacheService.InvalidateJwtSessionAsync(user.Id, cancellationToken);
 
         return Result.Success();
     }

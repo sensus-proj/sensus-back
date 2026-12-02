@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: "Sensus API — Spec 063 Ofertas guardadas"
+  version: 1.0.0
+  description: >
+    Contrato para consultar y alternar ofertas guardadas ("chincheta") del usuario autenticado
+    sin descontar stock (FR-063-01 a FR-063-03).
+servers:
+  - url: https://localhost:5001
+paths:
+  /api/v1/users/saved-offers:
+    get:
+      summary: Lista los IDs de ofertas marcadas con chincheta por el comprador autenticado
+      operationId: GetSavedOffers
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Lista de UUIDs de ofertas guardadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string, format: uuid }
+        '401': { description: No autenticado }
+        '403': { description: Sesión de invitado }
+  /api/v1/users/saved-offers/{id}:
+    post:
+      summary: Alterna la chincheta de interés sobre una oferta sin alterar el stock
+      operationId: ToggleSavedOffer
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Estado resultante de la oferta guardada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offerId, saved]
+                properties:
+                  offerId: { type: string, format: uuid }
+                  saved: { type: boolean }
+        '401': { description: No autenticado }
+        '403': { description: Sesión de invitado }
+        '404': { description: Oferta no encontrada }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

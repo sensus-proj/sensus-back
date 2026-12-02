@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Offers;
 using Sensus.Application.Users.Commands.CloseAccountContent;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Repositories;
@@ -166,6 +167,7 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
         if (_cacheService is not null)
         {
             await _cacheService.RemoveAsync(FeedCacheKeys.Affinity(userId), cancellationToken);
+            await _cacheService.InvalidateJwtSessionAsync(userId, cancellationToken);
         }
 
         return Result.Success();

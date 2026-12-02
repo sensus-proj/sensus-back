@@ -155,14 +155,15 @@ public sealed partial class SensusInfraStack : Stack
         // /sensus/<env>/Interactions/HmacKeysJson) ya no viajan como variables de entorno: la API los lee de SSM
         // Parameter Store bajo AWS_SSM_PARAMETER_PREFIX (Principio VIII, brecha G-01 y Spec 055 FR-055-04).
 
-        var apiFunction = new Function(this, "SensusApiFunction", new FunctionProps
+        var apiCode = Code.FromAsset(assetPath);
+        FunctionProps CreateApiFunctionProps(string functionName, string description) => new()
         {
-            FunctionName = $"sensus-api-{envName}",
-            Description = "Sensus Backend RESTful API (.NET 10 LTS Serverless sobre Amazon Linux 2023 ARM64)",
+            FunctionName = functionName,
+            Description = description,
             Runtime = Runtime.PROVIDED_AL2023,
             Architecture = Architecture.ARM_64,
             Handler = "bootstrap",
-            Code = Code.FromAsset(assetPath),
+            Code = apiCode,
             Role = lambdaRole,
             Vpc = cacheNetwork.Vpc,
             VpcSubnets = new SubnetSelection { SubnetType = SubnetType.PRIVATE_ISOLATED },
@@ -171,7 +172,16 @@ public sealed partial class SensusInfraStack : Stack
             Timeout = Duration.Seconds(29),
             LogGroup = apiLogGroup,
             Environment = lambdaEnv
-        });
+        };
+
+        var apiFunction = new Function(this, "SensusApiFunction", CreateApiFunctionProps(
+            $"sensus-api-{envName}",
+            "Sensus Backend RESTful API (.NET 10 LTS Serverless sobre Amazon Linux 2023 ARM64)"));
+
+        // Segunda instancia Lambda de respaldo en el mismo stack (sin costo adicional ni duplicar NAT/Valkey).
+        var apiStandbyFunction = new Function(this, "SensusApiStandbyFunction", CreateApiFunctionProps(
+            $"sensus-api-standby-{envName}",
+            "Segunda instancia serverless de respaldo para Sensus Backend (.NET 10 ARM64)"));
 
         // 4. AWS API Gateway v2 — HTTP API con integración proxy hacia la Lambda y CORS (FR-045-04)
         var httpApi = new CfnApi(this, "SensusHttpApi", new CfnApiProps
@@ -516,8 +526,14 @@ public sealed partial class SensusInfraStack : Stack
 
         _ = new CfnOutput(this, "LambdaFunctionArn", new CfnOutputProps
         {
-            Description = "ARN de la funcion AWS Lambda de Sensus Backend",
+            Description = "ARN de la funcion AWS Lambda principal de Sensus Backend",
             Value = apiFunction.FunctionArn
+        });
+
+        _ = new CfnOutput(this, "StandbyLambdaFunctionArn", new CfnOutputProps
+        {
+            Description = "ARN de la segunda funcion AWS Lambda de respaldo de Sensus Backend",
+            Value = apiStandbyFunction.FunctionArn
         });
 
         _ = new CfnOutput(this, "CloudWatchLogGroupName", new CfnOutputProps

@@ -26,14 +26,14 @@ Permitir que un usuario aparte una unidad de una oferta y reciba un código QR d
 - Un apartado activo por usuario y oferta
 - Generación de código firmado y QR
 - Canje por el comerciante
-- Expiración a las 24 horas y liberación de stock
+- Expiración automática y liberación de stock
+- Consulta de reservas recientes del comprador (`GET /api/v1/offers/claims/my`)
+- Cancelación manual de un apartado activo por el comprador propietario (`POST /api/v1/offers/claims/{claimId}/cancel`)
 
 **No incluye**
 
 - Pagos
 - Envío a domicilio
-- Reserva de múltiples unidades
-- Cancelación manual por el usuario
 
 ## 3. Actores
 
@@ -57,6 +57,8 @@ Permitir que un usuario aparte una unidad de una oferta y reciba un código QR d
 | FR-033-10 | Entregar al comprador `claimId`, `offerId` y `expiresAtUtc` en el push para mostrar el límite de recogida | Must |
 | FR-033-12 | Restringir `POST /offers/claims/expire-check` a `Administrador`, con límite de tasa `sensitive-write` (era público hasta el 2026-11-19, OWASP API5) | Must |
 | FR-033-13 | Permitir apartar múltiples unidades (`quantity >= 1`) en `POST /api/v1/offers/{id}/claim` y múltiples productos de un mismo comercio con cantidades (`items`) mediante `POST /api/v1/offers/claims` generando un único código QR, validando mismo comercio, revirtiendo stock atómicamente ante faltante y devolviendo las cantidades exactas al expirar | Must |
+| FR-033-14 | Exponer `GET /api/v1/offers/claims/my` con `Cache-Control: no-store` para listar los apartados recientes del comprador autenticado con comercio, productos, estado y QR vigente | Must |
+| FR-033-15 | Exponer `POST /api/v1/offers/claims/{claimId}/cancel` para que el comprador propietario cancele manualmente un apartado activo, devuelva el stock al inventario e invalide la caché de la oferta | Must |
 
 ## 5. Requisitos no funcionales
 
@@ -115,8 +117,11 @@ Permitir que un usuario aparte una unidad de una oferta y reciba un código QR d
 |---|---|---|
 | POST | `/api/v1/offers/{id}/claim` | JWT |
 | POST | `/api/v1/offers/claims` | JWT |
+| GET | `/api/v1/offers/claims/my` | JWT |
 | GET | `/api/v1/offers/claims/{claimId}` | JWT |
+| POST | `/api/v1/offers/claims/{claimId}/cancel` | JWT |
 | POST | `/api/v1/offers/claims/{code}/redeem` | JWT |
+| POST | `/api/v1/offers/claims/expire-check` | JWT + Admin |
 
 ## 8. Dependencias y supuestos
 
@@ -135,7 +140,7 @@ Permitir que un usuario aparte una unidad de una oferta y reciba un código QR d
 
 ## 11. Trazabilidad
 
-- Requisitos de este spec: `FR-033-01`, `FR-033-02`, `FR-033-03`, `FR-033-04`, `FR-033-05`, `FR-033-06`, `FR-033-07`, `FR-033-08`, `FR-033-09`, `FR-033-10`, `FR-033-11`, `FR-033-12`, `FR-033-13`
+- Requisitos de este spec: `FR-033-01`, `FR-033-02`, `FR-033-03`, `FR-033-04`, `FR-033-05`, `FR-033-06`, `FR-033-07`, `FR-033-08`, `FR-033-09`, `FR-033-10`, `FR-033-11`, `FR-033-12`, `FR-033-13`, `FR-033-14`, `FR-033-15`
 - Plan: [`plan.md`](plan.md)
 - Tareas: [`tasks.md`](tasks.md)
 - Checklist: [`checklist.md`](checklist.md)

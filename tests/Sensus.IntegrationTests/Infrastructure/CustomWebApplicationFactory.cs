@@ -67,6 +67,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public IMediaContentProxy MediaContentProxy { get; } = Substitute.For<IMediaContentProxy>();
     public ICdnCacheInvalidator CdnCacheInvalidator { get; } = Substitute.For<ICdnCacheInvalidator>();
     public ICommunityActivityReader CommunityActivityReader { get; } = Substitute.For<ICommunityActivityReader>();
+    public ISavedOfferRepository SavedOfferRepository { get; } = Substitute.For<ISavedOfferRepository>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -334,6 +335,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             CdnCacheInvalidator.InvalidateAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
             services.RemoveAll<ICdnCacheInvalidator>();
             services.AddSingleton(CdnCacheInvalidator);
+
+            SavedOfferRepository.GetSavedOfferIdsByUserAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns([]);
+            SavedOfferRepository.GetUserIdsByOfferAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                .Returns([]);
+            services.RemoveAll<ISavedOfferRepository>();
+            services.AddSingleton(SavedOfferRepository);
         });
     }
 }

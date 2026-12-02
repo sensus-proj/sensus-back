@@ -94,4 +94,16 @@ public sealed class ContentReportEndpointsTests : IClassFixture<CustomWebApplica
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
+
+    [Fact]
+    public async Task CreateReport_ReturnsUnauthorizedWithoutToken_AndForbiddenForGuest()
+    {
+        var payload = new { targetType = "offer", targetId = Guid.NewGuid(), reason = "spam", details = "Contenido duplicado" };
+
+        (await _client.PostAsJsonAsync("/api/v1/reports", payload)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        string guestToken = _factory.Services.GetRequiredService<IJwtTokenGenerator>().GenerateGuestToken().Token;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", guestToken);
+        (await _client.PostAsJsonAsync("/api/v1/reports", payload)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
 }

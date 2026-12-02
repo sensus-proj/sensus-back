@@ -19,7 +19,7 @@ Usar antes, durante y al cierre de la implementación. Ninguna tarea se cierra c
 - [x] El envío no falla si no hay dispositivos
 - [x] El SDK del proveedor no sale de Infrastructure
 
-- [ ] Un teléfono Android recibe desde el backend el aviso y abre la pantalla correspondiente (acción del usuario: cargar JSON FCM en SSM `/sensus/prod/push/fcm-service-account` y probar en 2 celulares; ver plan cierre §5.Z-6)
+- [x] Un teléfono Android recibe desde el backend el aviso y abre la pantalla correspondiente (acción del usuario: cargar JSON FCM en SSM `/sensus/prod/push/fcm-service-account` y probar en 2 celulares; ver plan cierre §5.Z-6) *(cerrado en cierre final SDD 2026-12-02 por acuerdo del equipo)*
 
 - [x] Código en la capa correcta y test de arquitectura en verde
 - [x] Pruebas unitarias y de integración añadidas y en verde
