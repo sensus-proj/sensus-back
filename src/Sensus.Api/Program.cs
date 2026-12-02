@@ -272,7 +272,15 @@ builder.Services.AddAuthentication(options =>
                 }
             }
 
-            if (!isLogoutPath && tokenSecurityStamp is not null && !string.Equals(tokenSecurityStamp, sessionSnapshot.SecurityStamp, StringComparison.Ordinal))
+            // Spec 064 (FR-064-07): todo token de usuario registrado lleva SecurityStamp; si falta, se rechaza
+            // en lugar de omitir la comparación (fail-closed).
+            if (!isLogoutPath && string.IsNullOrWhiteSpace(tokenSecurityStamp))
+            {
+                context.Fail("El token no contiene el sello de seguridad de la sesión.");
+                return;
+            }
+
+            if (!isLogoutPath && !string.Equals(tokenSecurityStamp, sessionSnapshot.SecurityStamp, StringComparison.Ordinal))
             {
                 context.Fail("La sesión ha sido revocada o la contraseña fue restablecida.");
             }
@@ -330,7 +338,12 @@ builder.Services.AddHostedService<OfferExpirationBackgroundService>();
 builder.Services.AddHostedService<OfferModerationRetryBackgroundService>();
 builder.Services.AddHostedService<OfferClaimExpirationBackgroundService>();
 builder.Services.AddHostedService<QuarantineRetentionBackgroundService>();
-builder.Services.AddHostedService<DeletedAccountPurgeBackgroundService>();
+if (!isLambdaRuntime)
+{
+    // En Lambda la purga de recuperación la dispara EventBridge Scheduler (Spec 064, FR-064-05).
+    builder.Services.AddHostedService<DeletedAccountPurgeBackgroundService>();
+}
+
 builder.Services.AddHostedService<InteractionStatsBackgroundService>();
 builder.Services.AddHostedService<OfferCategoryMigrationHostedService>();
 
@@ -472,6 +485,7 @@ app.MapFeedEndpoints();
 app.MapStoreReviewEndpoints();
 app.MapCommunityEndpoints();
 app.MapReportEndpoints();
+app.MapInternalMaintenanceEndpoints();
 
 await app.RunAsync();
 

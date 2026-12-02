@@ -407,6 +407,10 @@ public sealed partial class SensusInfraStack : Stack
         // La alarma de errores de la propia pausa (FR-051-08) recibe la acción aparte para que nunca se silencie.
         CreateNightlyPause(envName, cacheNetwork, apiFunction, operationalAlarms, alarmAction, scheduleTimeZone, nightStopAt, morningStartAt);
 
+        // Spec 064 (FR-064-05): purga diaria de recuperación de cuentas eliminadas, de día (la API no está pausada).
+        var accountPurgeAt = Node.TryGetContext("accountPurgeAt") as string ?? "09:30";
+        CreateAccountPurgeSchedule(envName, apiFunction, scheduleTimeZone, accountPurgeAt);
+
         // Spec 029 (FR-029-14): Configuration Set de SES para rebotes, quejas y rechazos en CloudWatch.
         CreateSesMonitoring(envName, alarmAction);
 

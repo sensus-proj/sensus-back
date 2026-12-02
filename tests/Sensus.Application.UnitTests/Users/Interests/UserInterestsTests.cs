@@ -5,7 +5,7 @@ using NSubstitute;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Offers;
 using Sensus.Application.Users.Commands.CloseAccountContent;
-using Sensus.Application.Users.Commands.DeleteAccount;
+using Sensus.Application.Users.Commands.EraseAccountData;
 using Sensus.Application.Users.Commands.ReplaceMyInterests;
 using Sensus.Application.Users.DTOs;
 using Sensus.Application.Users.Interests;
@@ -156,42 +156,36 @@ public sealed class UserInterestsTests
     }
 
     [Fact]
-    public async Task DeleteAccountHandler_ShouldPurgeUserInterestsAndInvalidateAffinityCache()
+    public async Task EraseAccountDataHandler_ShouldPurgeUserInterestsAndInvalidateAffinityCache()
     {
         var userRepo = Substitute.For<IUserRepository>();
         var comercioRepo = Substitute.For<IComercioRepository>();
-        var tokenRepo = Substitute.For<IPasswordResetTokenRepository>();
-        var currentUser = Substitute.For<ICurrentUserService>();
-        var hasher = Substitute.For<IPasswordHasher>();
         var storage = Substitute.For<IProfileImageStorage>();
-        var clock = Substitute.For<IDateTimeProvider>();
         var cache = Substitute.For<ICacheService>();
         var interestsRepo = Substitute.For<IUserInterestsRepository>();
+        var eraser = Substitute.For<IAccountDataEraser>();
+        eraser.EraseAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new AccountErasureSummary(0, 0));
         var sender = Substitute.For<ISender>();
         sender.Send(Arg.Any<CloseAccountContentCommand>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new CloseAccountContentResult(0, 0, 0, 0, 0)));
 
         User user = User.Create("Ana", "ana@sensus.com", "hash", true, Now).Value;
-        currentUser.UserId.Returns(user.Id.ToString());
+        user.MarkAsDeleted(Now);
         userRepo.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
-        hasher.VerifyPassword("Pass123!", "hash").Returns(true);
         comercioRepo.GetByUsuarioIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns((Comercio?)null);
 
-        var cdnInvalidator = Substitute.For<ICdnCacheInvalidator>();
-        var handler = new DeleteAccountCommandHandler(
+        var handler = new EraseAccountDataCommandHandler(
             userRepo,
             comercioRepo,
-            tokenRepo,
-            currentUser,
-            hasher,
             storage,
-            clock,
-            cdnInvalidator,
+            Substitute.For<ICdnCacheInvalidator>(),
+            eraser,
             sender,
             cache,
             userInterestsRepository: interestsRepo);
 
-        Result result = await handler.Handle(new DeleteAccountCommand("Pass123!"), CancellationToken.None);
+        Result result = await handler.Handle(new EraseAccountDataCommand(user.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await interestsRepo.Received(1).DeleteByUserIdAsync(user.Id, Arg.Any<CancellationToken>());
