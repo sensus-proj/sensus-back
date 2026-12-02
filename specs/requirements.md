@@ -640,5 +640,20 @@ Todos los requisitos del proyecto, trazables a su spec. Formato: `FR-<spec>-<nn>
 | `FR-062-05` | 062 | FR | Exigir `amr=mfa` con recencia ≤ `Mfa:StepUpWindowMinutes` (15 min) en todas las rutas con política `AdminOnly`, aplicar bloqueo temporal tras intentos fallidos y auditar eventos MFA en colección de solo adición | Must | Implementado |
 | `NFR-062-01` | 062 | NFR | Resistencia a fuerza bruta | Bloqueo temporal tras 5 intentos fallidos consecutivos (15 min) + rate limiting estricto | Implementado |
 | `NFR-062-02` | 062 | NFR | Protección de secretos | Secreto en texto claro visible únicamente una vez al enrolar; cero secretos ni códigos en logs | Implementado |
+| `FR-064-01` | 064 | FR | Bloquear la cuenta (marca, rotación de `SecurityStamp`, invalidación de sesión y revocación del `jti`) antes de borrar datos | Must | Implementado |
+| `FR-064-02` | 064 | FR | Borrar físicamente el documento `users` y en cascada todos los documentos ligados al usuario | Must | Implementado |
+| `FR-064-03` | 064 | FR | Desvincular al usuario (`Guid.Empty`) en registros ajenos o de evidencia | Must | Implementado |
+| `FR-064-04` | 064 | FR | Cascada idempotente | Must | Implementado |
+| `FR-064-05` | 064 | FR | Purga de recuperación programada con EventBridge Scheduler y ruta interna inalcanzable desde API Gateway | Must | Implementado (pendiente despliegue) |
+| `FR-064-06` | 064 | FR | Invalidación de sesión JWT con reintento, doble borrado y auditoría si falla | Must | Implementado |
+| `FR-064-07` | 064 | FR | Rechazar tokens de usuario registrado sin `SecurityStamp` | Must | Implementado |
+| `FR-064-08` | 064 | FR | Auditoría `SecurityAudit AccountErased` sin PII | Must | Implementado |
+| `FR-064-09` | 064 | FR | SAST (Semgrep) y secretos (Gitleaks) bloqueantes en CI | Must | Implementado |
+| `NFR-064-01` | 064 | NFR | Bloqueo | Token anterior rechazado con 401 en la petición siguiente | Implementado |
+| `NFR-064-02` | 064 | NFR | Borrado | 0 documentos con el `UserId` borrado al terminar la petición | Implementado |
+| `NFR-064-03` | 064 | NFR | Recuperación | Cuentas bloqueadas purgadas en ≤ 24 h | Pendiente de despliegue |
+| `NFR-064-04` | 064 | NFR | Ventana de sesión obsoleta | TTL `JwtSession` ≤ 5 min | Implementado |
+| `NFR-064-05` | 064 | NFR | Costo | 0 USD (nivel gratuito) | Implementado |
+| `NFR-064-06` | 064 | NFR | Configuración | Gracia y lote en `AccountDeletion` | Implementado |
 
 Total: **635 requisitos** en 62 specs. La Spec 030 está cerrada como `Escindida`: sus requisitos se cubren mediante las specs 060 y 061, salvo `FR-030-08`, completado en la propia Spec 030 (T030-13).

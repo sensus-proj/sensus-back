@@ -10,7 +10,7 @@ namespace Sensus.Infrastructure.Cache;
 /// Implementación de ICacheService basada en StackExchange.Redis con tolerancia a fallos (fail-graceful).
 /// Cumple con FR-048-01, FR-048-02 y FR-048-11.
 /// </summary>
-public sealed class RedisCacheService : ICacheService
+public sealed class RedisCacheService : ICacheService, IConfirmingCacheInvalidator
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -129,6 +129,32 @@ public sealed class RedisCacheService : ICacheService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Error al invalidar la clave '{Key}' en Redis.", key);
+        }
+    }
+
+    public async Task<bool> TryRemoveAsync(string key, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return true;
+        }
+
+        var db = GetDatabase();
+        if (db is null)
+        {
+            // Sin conexión no hay instantánea que pueda quedar obsoleta en Redis.
+            return !_settings.Enabled;
+        }
+
+        try
+        {
+            await db.KeyDeleteAsync(key);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se confirmó la invalidación de una clave en Redis.");
+            return false;
         }
     }
 

@@ -132,7 +132,9 @@ public class DeleteAccountEndpointTests : IClassFixture<CustomWebApplicationFact
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         await _factory.ComercioRepository.Received(1).DeleteByUsuarioIdAsync(user.Id, Arg.Any<CancellationToken>());
-        await _factory.PasswordResetTokenRepository.Received(1).InvalidateExistingTokensForUserAsync(user.Id, Arg.Any<CancellationToken>());
+        // Spec 064: cascada de borrado físico y documento de usuario borrado al final.
+        await _factory.AccountDataEraser.Received(1).EraseAsync(user.Id, Arg.Any<Guid?>(), Arg.Any<CancellationToken>());
+        await _factory.UserRepository.Received(1).DeleteAsync(user.Id, Arg.Any<CancellationToken>());
         await _factory.UserRepository.Received(1).MarkAsDeletedAsync(
             user.Id,
             Arg.Is<DateTime>(d => d.Kind == DateTimeKind.Utc),
@@ -298,9 +300,9 @@ public class DeleteAccountEndpointTests : IClassFixture<CustomWebApplicationFact
             Arg.Any<CancellationToken>());
     }
 
-    // Regresión FR-060-01 / CA-060-01 y CA-060-02: la baja conserva el documento y revoca el token al instante.
+    // Spec 064 (CA-064-01 y CA-064-02): la baja borra el documento y revoca el token al instante.
     [Fact]
-    public async Task DeleteAccount_ShouldKeepDocumentAndRejectPreviousToken_Immediately()
+    public async Task DeleteAccount_ShouldEraseDocumentAndRejectPreviousToken_Immediately()
     {
         var passwordHasher = _factory.Services.GetRequiredService<IPasswordHasher>();
         var rawPassword = $"Sensus-{Guid.NewGuid():N}-Aa1#";
@@ -324,7 +326,7 @@ public class DeleteAccountEndpointTests : IClassFixture<CustomWebApplicationFact
 
         deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
         user.IsDeleted.Should().BeTrue();
-        user.Correo.Should().NotBeEmpty();
+        await _factory.UserRepository.Received(1).DeleteAsync(user.Id, Arg.Any<CancellationToken>());
 
         using var profileRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/users/profile");
         profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

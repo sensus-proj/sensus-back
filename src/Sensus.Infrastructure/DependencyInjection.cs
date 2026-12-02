@@ -218,6 +218,7 @@ public static class DependencyInjection
             configuration.GetSection(MongoDbSettings.SectionName));
         services.AddSingleton<MongoDbContext>();
         services.AddScoped<IUserRepository, MongoUserRepository>();
+        services.AddScoped<IAccountDataEraser, MongoAccountDataEraser>();
         services.AddScoped<IComercioRepository, MongoComercioRepository>();
         services.AddScoped<IPasswordResetTokenRepository, MongoPasswordResetTokenRepository>();
         services.AddScoped<IOfferRepository, MongoOfferRepository>();

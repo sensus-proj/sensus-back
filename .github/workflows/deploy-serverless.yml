@@ -142,7 +142,7 @@ jobs:
       - name: Sintetizar plantilla CloudFormation (cdk synth)
         working-directory: infra
         # --quiet: no imprimir la plantilla en el log (FR-045-13); contiene el correo, el ID de cuenta y los orígenes CORS.
-        run: cdk synth --quiet --context environment=${{ inputs.environment || 'prod' }} --context budgetEmail="$ALERTS_EMAIL"
+        run: cdk synth --quiet --context environment="$ENV_NAME" --context budgetEmail="$ALERTS_EMAIL"
 
       # FR-045-17: el paquete en producción (~55 MB, sobre el límite de 50 MB de carga directa) se copia al bucket de
       # assets de CDK para poder restaurarlo si la prueba de humo falla. La URL temporal del paquete nunca se imprime.
@@ -176,7 +176,7 @@ jobs:
         working-directory: infra
         run: |
           cdk deploy --require-approval never \
-            --context environment=${{ inputs.environment || 'prod' }} \
+            --context environment="$ENV_NAME" \
             --context budgetEmail="$ALERTS_EMAIL" \
             --outputs-file cdk-outputs.json
           # Solo la URL pública: cdk-outputs.json incluye ARNs con el ID de cuenta y el resumen del job es público.

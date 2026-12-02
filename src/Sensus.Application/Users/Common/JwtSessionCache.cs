@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Domain.Entities;
 
@@ -42,17 +43,56 @@ public static class JwtCacheKeys
 
     public static string RevokedToken(string jti) => $"{RevokedTokenPrefix}{jti.Trim()}";
 
-    public static Task InvalidateJwtSessionAsync(
+    /// <summary>Intentos de invalidación antes de registrar el fallo como evento de seguridad (FR-064-06).</summary>
+    public const int MaxInvalidationAttempts = 3;
+
+    public static Task<bool> InvalidateJwtSessionAsync(
         this ICacheService? cacheService,
         Guid userId,
+        CancellationToken cancellationToken = default) =>
+        InvalidateJwtSessionAsync(cacheService, userId, null, cancellationToken);
+
+    /// <summary>
+    /// Borra la instantánea de sesión con reintento. Si no se confirma, registra
+    /// <c>SecurityAudit JwtSessionInvalidationFailed</c>; la ventana obsoleta queda acotada por el TTL
+    /// <c>JwtSession</c> (Spec 064, FR-064-06 y NFR-064-04).
+    /// </summary>
+    public static async Task<bool> InvalidateJwtSessionAsync(
+        this ICacheService? cacheService,
+        Guid userId,
+        ILogger? logger,
         CancellationToken cancellationToken = default)
     {
         if (cacheService is null || userId == Guid.Empty)
         {
-            return Task.CompletedTask;
+            return true;
         }
 
-        return cacheService.RemoveAsync(UserState(userId), cancellationToken);
+        string key = UserState(userId);
+        for (int attempt = 1; attempt <= MaxInvalidationAttempts; attempt++)
+        {
+            if (cacheService is not IConfirmingCacheInvalidator confirming)
+            {
+                await cacheService.RemoveAsync(key, cancellationToken);
+                return true;
+            }
+
+            if (await confirming.TryRemoveAsync(key, cancellationToken))
+            {
+                return true;
+            }
+
+            if (attempt < MaxInvalidationAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(50 * attempt), cancellationToken);
+            }
+        }
+
+        logger?.LogWarning(
+            "SecurityAudit JwtSessionInvalidationFailed UserId={UserId} Attempts={Attempts} Result=Failure",
+            userId,
+            MaxInvalidationAttempts);
+        return false;
     }
 
     public static Task RevokeAccessTokenAsync(
