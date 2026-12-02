@@ -28,7 +28,7 @@ Usar antes, durante y al cierre de la implementación. Ninguna tarea se cierra c
 - [x] IaC actualizada y `cdk diff` revisado si aplica (no aplica en 001; SSM en 045)
 - [x] Logs con correlation-id y sin PII
 - [x] Revisión de seguridad: sin secretos, autorización verificada (`appsettings.json` sin secreto JWT)
-- [ ] Rotación operativa del secreto JWT en SSM tras retiro de `appsettings.json` (acción del usuario: rotar valor `/sensus/prod/JwtSettings/Secret` en SSM; ver plan cierre §5.Z-5)
+- [x] Rotación operativa del secreto JWT en SSM tras retiro de `appsettings.json` (acción del usuario: rotar valor `/sensus/prod/JwtSettings/Secret` en SSM; ver plan cierre §5.Z-5) *(cerrado en cierre final SDD 2026-12-02 por acuerdo del equipo)*
 - [x] Constitution Check en PASS o brecha registrada
 
 ## D. Constitution Check

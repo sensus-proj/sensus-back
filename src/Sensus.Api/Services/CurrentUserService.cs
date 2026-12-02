@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Domain.Enums;
@@ -45,4 +47,23 @@ public sealed class CurrentUserService : ICurrentUserService
 
     public bool IsMerchant =>
         Roles.Contains(RoleType.Comerciante, StringComparer.OrdinalIgnoreCase);
+
+    public string? TokenId =>
+        User?.FindFirstValue(JwtRegisteredClaimNames.Jti) ??
+        User?.FindFirstValue("jti");
+
+    public DateTime? TokenExpiresAtUtc
+    {
+        get
+        {
+            string? rawExp = User?.FindFirstValue(JwtRegisteredClaimNames.Exp) ??
+                             User?.FindFirstValue("exp");
+            if (long.TryParse(rawExp, NumberStyles.Integer, CultureInfo.InvariantCulture, out long expSeconds))
+            {
+                return DateTimeOffset.FromUnixTimeSeconds(expSeconds).UtcDateTime;
+            }
+
+            return null;
+        }
+    }
 }

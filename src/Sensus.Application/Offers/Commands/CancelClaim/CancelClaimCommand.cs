@@ -49,6 +49,31 @@ public sealed class CancelClaimCommandHandler(
             return Result.Failure(Error.Conflict("OfferClaim.NotActive", "El apartado ya no está activo para cancelarse."));
         }
 
+        await OfferClaimStockHelper.RestoreCancelledStockAsync(
+            claim,
+            offerRepository,
+            cacheService,
+            invalidateGeneralOfferCache: true,
+            cancellationToken);
+
+        if (claimPushNotifier is not null)
+        {
+            await claimPushNotifier.NotifyCancelledAsync(claim, automatic: false, cancellationToken);
+        }
+
+        return Result.Success();
+    }
+}
+
+internal static class OfferClaimStockHelper
+{
+    public static async Task RestoreCancelledStockAsync(
+        OfferClaim claim,
+        IOfferRepository offerRepository,
+        ICacheService? cacheService,
+        bool invalidateGeneralOfferCache,
+        CancellationToken cancellationToken)
+    {
         foreach (OfferClaimItem item in claim.EffectiveItems)
         {
             await offerRepository.ReturnStockAsync(item.OfferId, item.Quantity, cancellationToken);
@@ -58,16 +83,9 @@ public sealed class CancelClaimCommandHandler(
             }
         }
 
-        if (cacheService is not null)
+        if (invalidateGeneralOfferCache && cacheService is not null)
         {
             await cacheService.InvalidateAsync(null, cancellationToken);
         }
-
-        if (claimPushNotifier is not null)
-        {
-            await claimPushNotifier.NotifyCancelledAsync(claim, automatic: false, cancellationToken);
-        }
-
-        return Result.Success();
     }
 }

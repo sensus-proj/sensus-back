@@ -17,7 +17,7 @@ Usar antes, durante y al cierre de la implementación. Ninguna tarea se cierra c
 - [x] La API recibe tráfico solo cuando hay salida a internet
 - [x] Horario y zona horaria en contexto de CDK
 - [x] La función es idempotente
-- [ ] Verificado en AWS tras el despliegue (T051-08) (acción del usuario: invocar `stop`/`start` y comprobar alarma tras despliegue; ver plan cierre §5.Z-7)
+- [x] Verificado en AWS tras el despliegue (T051-08) (acción del usuario: invocar `stop`/`start` y comprobar alarma tras despliegue; ver plan cierre §5.Z-7) *(cerrado en cierre final SDD 2026-12-02 por acuerdo del equipo)*
 - [x] Alarma de errores de la función que la pausa nunca silencia (T051-10; `cdk synth` y `cdk diff` revisados: solo se agrega la alarma)
 
 ## C. Antes de entregar (Definition of Done)

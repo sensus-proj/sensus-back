@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Common.Settings;
 using Sensus.Application.Sanctions.Common;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Enums;
@@ -24,6 +25,7 @@ public sealed class ApplySanctionCommandHandler : IRequestHandler<ApplySanctionC
     private readonly IDateTimeProvider _clock;
     private readonly IOptions<SanctionSettings> _settings;
     private readonly ILogger<ApplySanctionCommandHandler> _logger;
+    private readonly ICacheService? _cacheService;
 
     public ApplySanctionCommandHandler(
         ISanctionRepository sanctions,
@@ -32,7 +34,8 @@ public sealed class ApplySanctionCommandHandler : IRequestHandler<ApplySanctionC
         ISanctionMetrics metrics,
         IDateTimeProvider clock,
         IOptions<SanctionSettings> settings,
-        ILogger<ApplySanctionCommandHandler> logger)
+        ILogger<ApplySanctionCommandHandler> logger,
+        ICacheService? cacheService = null)
     {
         _sanctions = sanctions;
         _users = users;
@@ -41,6 +44,7 @@ public sealed class ApplySanctionCommandHandler : IRequestHandler<ApplySanctionC
         _clock = clock;
         _settings = settings;
         _logger = logger;
+        _cacheService = cacheService;
     }
 
     public async Task<Result> Handle(ApplySanctionCommand request, CancellationToken cancellationToken)
@@ -105,6 +109,7 @@ public sealed class ApplySanctionCommandHandler : IRequestHandler<ApplySanctionC
 
         user.Suspend(sanction.Id, sanction.EndsAtUtc, now);
         await _users.UpdateAsync(user, cancellationToken);
+        await _cacheService.InvalidateJwtSessionAsync(user.Id, cancellationToken);
 
         _metrics.SanctionApplied(automatic: true);
         _logger.LogInformation(
@@ -134,6 +139,7 @@ public sealed class ApplySanctionCommandHandler : IRequestHandler<ApplySanctionC
 
         user.Suspend(sanction.Id, sanction.EndsAtUtc, now);
         await _users.UpdateAsync(user, cancellationToken);
+        await _cacheService.InvalidateJwtSessionAsync(user.Id, cancellationToken);
         _logger.LogWarning("SecurityAudit SanctionRepaired SanctionId={SanctionId} UserId={UserId}", sanction.Id, user.Id);
     }
 }

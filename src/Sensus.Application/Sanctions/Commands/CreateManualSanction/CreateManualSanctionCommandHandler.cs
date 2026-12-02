@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Sanctions.Common;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Enums;
@@ -19,6 +20,7 @@ public sealed class CreateManualSanctionCommandHandler
     private readonly ISanctionMetrics _metrics;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<CreateManualSanctionCommandHandler> _logger;
+    private readonly ICacheService? _cacheService;
 
     public CreateManualSanctionCommandHandler(
         ISanctionRepository sanctions,
@@ -27,7 +29,8 @@ public sealed class CreateManualSanctionCommandHandler
         ISanctionNotifier notifier,
         ISanctionMetrics metrics,
         IDateTimeProvider clock,
-        ILogger<CreateManualSanctionCommandHandler> logger)
+        ILogger<CreateManualSanctionCommandHandler> logger,
+        ICacheService? cacheService = null)
     {
         _sanctions = sanctions;
         _users = users;
@@ -36,6 +39,7 @@ public sealed class CreateManualSanctionCommandHandler
         _metrics = metrics;
         _clock = clock;
         _logger = logger;
+        _cacheService = cacheService;
     }
 
     public async Task<Result<SanctionDto>> Handle(
@@ -78,6 +82,7 @@ public sealed class CreateManualSanctionCommandHandler
 
         target.Suspend(sanction.Id, sanction.EndsAtUtc, now);
         await _users.UpdateAsync(target, cancellationToken);
+        await _cacheService.InvalidateJwtSessionAsync(target.Id, cancellationToken);
 
         _metrics.SanctionApplied(automatic: false);
         _logger.LogInformation(

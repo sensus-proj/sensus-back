@@ -12,4 +12,6 @@ public interface ICurrentUserService
     bool IsAuthenticated { get; }
     bool IsGuest { get; }
     bool IsMerchant { get; }
+    string? TokenId => null;
+    DateTime? TokenExpiresAtUtc => null;
 }

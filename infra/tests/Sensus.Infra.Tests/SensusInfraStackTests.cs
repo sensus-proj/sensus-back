@@ -54,6 +54,14 @@ public sealed class SensusInfraStackTests
                     ["ThrottlingBurstLimit"] = 100
                 }
             });
+            template.HasResourceProperties("AWS::Lambda::Function", new Dictionary<string, object>
+            {
+                ["FunctionName"] = "sensus-api-prod"
+            });
+            template.HasResourceProperties("AWS::Lambda::Function", new Dictionary<string, object>
+            {
+                ["FunctionName"] = "sensus-api-standby-prod"
+            });
         }
         finally
         {

@@ -80,4 +80,13 @@ public sealed class MongoFriendRequestRepository : IFriendRequestRepository
         var filter = Builders<FriendRequestDocument>.Filter.Eq(f => f.Id, id);
         await _context.FriendRequests.DeleteOneAsync(filter, cancellationToken);
     }
+
+    public async Task DeleteAllByUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var filter = Builders<FriendRequestDocument>.Filter.Or(
+            Builders<FriendRequestDocument>.Filter.Eq(f => f.SenderUserId, userId),
+            Builders<FriendRequestDocument>.Filter.Eq(f => f.TargetUserId, userId));
+
+        await _context.FriendRequests.DeleteManyAsync(filter, cancellationToken);
+    }
 }

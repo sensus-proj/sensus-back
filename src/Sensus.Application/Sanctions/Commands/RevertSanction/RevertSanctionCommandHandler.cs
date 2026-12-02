@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Sanctions.Common;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Repositories;
@@ -17,6 +18,7 @@ public sealed class RevertSanctionCommandHandler : IRequestHandler<RevertSanctio
     private readonly ISanctionMetrics _metrics;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<RevertSanctionCommandHandler> _logger;
+    private readonly ICacheService? _cacheService;
 
     public RevertSanctionCommandHandler(
         ISanctionRepository sanctions,
@@ -25,7 +27,8 @@ public sealed class RevertSanctionCommandHandler : IRequestHandler<RevertSanctio
         ISanctionNotifier notifier,
         ISanctionMetrics metrics,
         IDateTimeProvider clock,
-        ILogger<RevertSanctionCommandHandler> logger)
+        ILogger<RevertSanctionCommandHandler> logger,
+        ICacheService? cacheService = null)
     {
         _sanctions = sanctions;
         _users = users;
@@ -34,6 +37,7 @@ public sealed class RevertSanctionCommandHandler : IRequestHandler<RevertSanctio
         _metrics = metrics;
         _clock = clock;
         _logger = logger;
+        _cacheService = cacheService;
     }
 
     public async Task<Result<SanctionDto>> Handle(RevertSanctionCommand request, CancellationToken cancellationToken)
@@ -96,5 +100,6 @@ public sealed class RevertSanctionCommandHandler : IRequestHandler<RevertSanctio
         }
 
         await _users.UpdateAsync(user, cancellationToken);
+        await _cacheService.InvalidateJwtSessionAsync(user.Id, cancellationToken);
     }
 }

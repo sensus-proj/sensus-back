@@ -110,4 +110,45 @@ public sealed class FriendEndpointsIntegrationTests : IClassFixture<CustomWebApp
         HttpResponseMessage removeResp = await _client.DeleteAsync($"/api/v1/friends/{friend.Id}");
         removeResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
+
+    [Fact]
+    public async Task ShareOfferWithFriends_EnforcesAuthFriendshipAndSucceedsForConnectedFriend()
+    {
+        Guid offerId = Guid.NewGuid();
+        string shareUrl = $"/api/v1/offers/{offerId}/share";
+
+        (await _client.PostAsJsonAsync(shareUrl, new { recipientUserIds = new[] { Guid.NewGuid() } }))
+            .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        string guestToken = _factory.Services.GetRequiredService<IJwtTokenGenerator>().GenerateGuestToken().Token;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", guestToken);
+        (await _client.PostAsJsonAsync(shareUrl, new { recipientUserIds = new[] { Guid.NewGuid() } }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        (string token, User me) = CreateRegisteredToken("Mateo Salas");
+        User friend = User.Create("Sofía Méndez", $"sofia.{Guid.NewGuid():N}@sensus.com", "hash", true, DateTime.UtcNow).Value;
+        DateTime now = _factory.FakeClock.UtcNow;
+        Comercio comercio = Comercio.Create(Guid.NewGuid(), "Café Norte", "Calle 5", "06000", 19.4, -99.1, now, MerchantCategory.Cafeterias).Value;
+        Offer offer = Offer.Create(comercio.Id, "Capuccino", "Taza grande", 45m, 20, 5, now.AddMinutes(-5), now.AddHours(2), nowUtc: now.AddMinutes(-5)).Value;
+        FriendRequest link = FriendRequest.Create(
+            me.Id, me.NombreCompleto, "SNS-3333",
+            friend.Id, friend.NombreCompleto, "SNS-4444",
+            "Codigo", now).Value;
+        link.Accept(now);
+
+        _factory.OfferRepository.GetByIdAsync(offer.Id, Arg.Any<CancellationToken>()).Returns(offer);
+        _factory.ComercioRepository.GetByIdAsync(comercio.Id, Arg.Any<CancellationToken>()).Returns(comercio);
+        _factory.FriendRequestRepository.GetForUserAsync(me.Id, Arg.Any<CancellationToken>()).Returns([link]);
+
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        HttpResponseMessage forbiddenResp = await _client.PostAsJsonAsync(
+            $"/api/v1/offers/{offer.Id}/share",
+            new { recipientUserIds = new[] { Guid.NewGuid() } });
+        forbiddenResp.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        HttpResponseMessage okResp = await _client.PostAsJsonAsync(
+            $"/api/v1/offers/{offer.Id}/share",
+            new { recipientUserIds = new[] { friend.Id } });
+        okResp.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

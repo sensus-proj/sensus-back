@@ -119,4 +119,32 @@ public class CloseAccountContentCommandHandlerTests
         await _claims.DidNotReceiveWithAnyArgs().ExpireActiveByMerchantAsync(default, default, default);
         await _offers.DidNotReceiveWithAnyArgs().GetByMerchantIdAsync(default, default);
     }
+
+    [Fact]
+    public async Task Handle_ShouldCancelActiveBuyerClaimsAndRestoreStockImmediately()
+    {
+        var userId = Guid.NewGuid();
+        var offerId = Guid.NewGuid();
+        var claim = OfferClaim.CreateCart(
+            userId,
+            Guid.NewGuid(),
+            [new OfferClaimItem(offerId, 3, "Café de olla", 25m)],
+            Now.AddMinutes(-2)).Value;
+
+        _clock.UtcNow.Returns(Now);
+        _comercios.GetByUsuarioIdAsync(userId, Arg.Any<CancellationToken>()).Returns((Comercio?)null);
+        _claims.GetByUserIdAsync(userId, OfferClaimStatus.Active, 100, Arg.Any<CancellationToken>())
+            .Returns([claim]);
+        _claims.TryCancelAsync(claim.Id, userId, Now, Arg.Any<CancellationToken>()).Returns(true);
+        _sanctions.GetAllByUserAsync(userId, Arg.Any<CancellationToken>()).Returns([]);
+
+        Result<CloseAccountContentResult> result =
+            await CreateHandler().Handle(new CloseAccountContentCommand(userId), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.ClaimsExpired.Should().Be(1);
+        await _claims.Received(1).TryCancelAsync(claim.Id, userId, Now, Arg.Any<CancellationToken>());
+        await _offers.Received(1).ReturnStockAsync(offerId, 3, Arg.Any<CancellationToken>());
+        await _cache.Received(1).InvalidateAsync(offerId, Arg.Any<CancellationToken>());
+    }
 }

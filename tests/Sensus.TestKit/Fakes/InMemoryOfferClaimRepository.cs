@@ -74,6 +74,21 @@ public sealed class InMemoryOfferClaimRepository : IOfferClaimRepository
         return Task.FromResult(claim.Redeem(merchantId, nowUtc).IsSuccess);
     }
 
+    public Task<bool> TryCancelAsync(
+        Guid claimId,
+        Guid userId,
+        DateTime cancelledAtUtc,
+        CancellationToken cancellationToken = default)
+    {
+        OfferClaim? claim = _claims.FirstOrDefault(c => c.Id == claimId);
+        if (claim is null)
+        {
+            return Task.FromResult(false);
+        }
+
+        return Task.FromResult(claim.Cancel(userId, cancelledAtUtc).IsSuccess);
+    }
+
     public Task<IReadOnlyList<OfferClaim>> ExpireClaimsAsync(
         DateTime nowUtc,
         CancellationToken cancellationToken = default)
