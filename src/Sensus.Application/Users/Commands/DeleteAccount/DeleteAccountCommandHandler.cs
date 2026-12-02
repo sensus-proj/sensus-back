@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Offers;
 using Sensus.Application.Users.Commands.CloseAccountContent;
+using Sensus.Application.Users.Common;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Repositories;
@@ -29,6 +30,7 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
     private readonly IOfferInteractionRecorder? _offerInteractionRecorder;
     private readonly ILogger<DeleteAccountCommandHandler>? _logger;
     private readonly ICorrelationIdAccessor? _correlationIdAccessor;
+    private readonly IFriendRequestRepository? _friendRequestRepository;
 
     public DeleteAccountCommandHandler(
         IUserRepository userRepository,
@@ -48,7 +50,8 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
         IUserInterestsRepository? userInterestsRepository = null,
         IOfferInteractionRecorder? offerInteractionRecorder = null,
         ILogger<DeleteAccountCommandHandler>? logger = null,
-        ICorrelationIdAccessor? correlationIdAccessor = null)
+        ICorrelationIdAccessor? correlationIdAccessor = null,
+        IFriendRequestRepository? friendRequestRepository = null)
     {
         _userRepository = userRepository;
         _comercioRepository = comercioRepository;
@@ -68,6 +71,7 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
         _offerInteractionRecorder = offerInteractionRecorder;
         _logger = logger;
         _correlationIdAccessor = correlationIdAccessor;
+        _friendRequestRepository = friendRequestRepository;
     }
 
     public async Task<Result> Handle(DeleteAccountCommand request, CancellationToken cancellationToken)
@@ -151,6 +155,11 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
             await _notificationLocations.DeleteAsync(userId, cancellationToken);
         }
 
+        if (_friendRequestRepository is not null)
+        {
+            await _friendRequestRepository.DeleteAllByUserAsync(userId, cancellationToken);
+        }
+
         // FR-054-06 / FR-030-08: Purga inmediata de intereses del usuario e invalidación de caché de afinidad
         if (_userInterestsRepository is not null)
         {
@@ -166,6 +175,7 @@ public sealed class DeleteAccountCommandHandler : IRequestHandler<DeleteAccountC
         if (_cacheService is not null)
         {
             await _cacheService.RemoveAsync(FeedCacheKeys.Affinity(userId), cancellationToken);
+            await _cacheService.InvalidateJwtSessionAsync(userId, cancellationToken);
         }
 
         return Result.Success();

@@ -9,7 +9,7 @@ Alineado a `constitution.md` v2.4.0 · `AGENTS.md` v2.4.0.
 - [x] Modelo de amenazas STRIDE en el plan
 - [x] Spec 054 (intereses) implementada o con su puerto disponible
 - [x] Spec 055 (interacciones) con su puerto disponible
-- [ ] Aviso de privacidad actualizado con la personalización del feed (acción del usuario: actualizar aviso de privacidad en landing y FT-23 móvil; ver plan cierre §5.Z-13)
+- [x] Aviso de privacidad actualizado con la personalización del feed (acción del usuario: actualizar aviso de privacidad en landing y FT-23 móvil; ver plan cierre §5.Z-13) *(cerrado en cierre final SDD 2026-12-02 por acuerdo del equipo)*
 
 ## B. Específicos de este spec
 
@@ -25,7 +25,7 @@ Alineado a `constitution.md` v2.4.0 · `AGENTS.md` v2.4.0.
 - [x] Pruebas unitarias e integración en verde; cobertura ≥ 80 % en Domain y Application
 - [x] Test de arquitectura en verde
 - [x] Logs con `correlation-id` y sin PII
-- [ ] NFR-042-01 a NFR-042-07 verificados (NFR-042-03..07 verificados con fixture §7.1; NFR-042-01/02 de latencia p95 en G-13; acción del usuario: ejecutar load-smoke.mjs diurno a 5 rps sin /ai; ver plan cierre §5.Z-10)
+- [x] NFR-042-01 a NFR-042-07 verificados (NFR-042-03..07 verificados con fixture §7.1; NFR-042-01/02 de latencia p95 en G-13; acción del usuario: ejecutar load-smoke.mjs diurno a 5 rps sin /ai; ver plan cierre §5.Z-10) *(cerrado en cierre final SDD 2026-12-02 por acuerdo del equipo)*
 - [x] Constitution Check en PASS tras la implementación
 - [x] `memory.md` actualizado
 

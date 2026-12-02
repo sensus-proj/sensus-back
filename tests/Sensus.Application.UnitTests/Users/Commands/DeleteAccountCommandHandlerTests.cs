@@ -156,6 +156,7 @@ public class DeleteAccountCommandHandlerTests
         var cache = Substitute.For<ICacheService>();
         var interestsRepo = Substitute.For<IUserInterestsRepository>();
         var interactionRecorder = Substitute.For<IOfferInteractionRecorder>();
+        var friendRequestRepo = Substitute.For<IFriendRequestRepository>();
 
         var handler = new DeleteAccountCommandHandler(
             _userRepository,
@@ -169,13 +170,15 @@ public class DeleteAccountCommandHandlerTests
             _sender,
             cacheService: cache,
             userInterestsRepository: interestsRepo,
-            offerInteractionRecorder: interactionRecorder);
+            offerInteractionRecorder: interactionRecorder,
+            friendRequestRepository: friendRequestRepo);
 
         var result = await handler.Handle(new DeleteAccountCommand("ValidPass123#"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await interestsRepo.Received(1).DeleteByUserIdAsync(userId, Arg.Any<CancellationToken>());
         await interactionRecorder.Received(1).PurgeByUserAsync(userId, Arg.Any<CancellationToken>());
+        await friendRequestRepo.Received(1).DeleteAllByUserAsync(userId, Arg.Any<CancellationToken>());
         await cache.Received(1).RemoveAsync(
             Sensus.Application.Offers.FeedCacheKeys.Affinity(userId),
             Arg.Any<CancellationToken>());

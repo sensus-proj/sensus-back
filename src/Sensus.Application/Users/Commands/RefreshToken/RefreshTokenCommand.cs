@@ -40,6 +40,7 @@ public sealed class RefreshTokenCommandHandler
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ILogger<RefreshTokenCommandHandler> _logger;
     private readonly IOptions<RefreshTokenSettings>? _refreshSettings;
+    private readonly ICacheService? _cacheService;
 
     public RefreshTokenCommandHandler(
         IUserRepository userRepository,
@@ -47,7 +48,8 @@ public sealed class RefreshTokenCommandHandler
         IJwtTokenGenerator jwtTokenGenerator,
         IDateTimeProvider dateTimeProvider,
         ILogger<RefreshTokenCommandHandler> logger,
-        IOptions<RefreshTokenSettings>? refreshSettings = null)
+        IOptions<RefreshTokenSettings>? refreshSettings = null,
+        ICacheService? cacheService = null)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -55,6 +57,7 @@ public sealed class RefreshTokenCommandHandler
         _dateTimeProvider = dateTimeProvider;
         _logger = logger;
         _refreshSettings = refreshSettings;
+        _cacheService = cacheService;
     }
 
     public static string HashToken(string rawToken) => RefreshTokenIssuer.HashToken(rawToken);
@@ -153,6 +156,8 @@ public sealed class RefreshTokenCommandHandler
             user.RotateSecurityStamp();
             await _userRepository.UpdateAsync(user, cancellationToken);
         }
+
+        await _cacheService.InvalidateJwtSessionAsync(userId, cancellationToken);
 
         _logger.LogWarning(
             "Reutilización de refresh token detectada para usuario {UserId}, familia {FamilyId} ({Reason}). Sesión revocada.",

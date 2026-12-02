@@ -29,6 +29,61 @@ paths:
         '403': { description: La sesión de invitado no puede apartar }
         '409': { description: Oferta no disponible, sin stock o ya existe un apartado activo }
         '429': { description: Límite de peticiones excedido }
+  /api/v1/offers/claims:
+    post:
+      summary: Aparta múltiples productos del mismo comercio en un solo QR (FR-033-13)
+      operationId: createCartClaim
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Apartado multi-producto creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimOfferResult' }
+        '400': { description: Solicitud inválida }
+        '401': { description: No autenticado }
+        '403': { description: Sesión de invitado }
+        '409': { description: Stock insuficiente o comercio heterogéneo }
+        '429': { description: Límite de peticiones excedido }
+  /api/v1/offers/claims/my:
+    get:
+      summary: Lista las reservas recientes del comprador autenticado (FR-033-14)
+      operationId: getMyClaims
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Listado de reservas del comprador con QR vigente cuando aplica
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object }
+        '401': { description: No autenticado }
+        '403': { description: Sesión de invitado }
+  /api/v1/offers/claims/{claimId}/cancel:
+    post:
+      summary: Cancela manualmente un apartado activo del comprador y devuelve el stock (FR-033-15)
+      operationId: cancelClaim
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: claimId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Apartado cancelado y stock restaurado }
+        '401': { description: No autenticado }
+        '403': { description: Apartado ajeno o sesión de invitado }
+        '404': { description: Apartado no encontrado }
+        '409': { description: El apartado ya fue canjeado, cancelado o expirado }
   /api/v1/offers/claims/{claimId}:
     get:
       summary: Recupera un apartado desde un aviso push
