@@ -120,13 +120,13 @@ public class JwtSessionCacheTests
             .Returns(Result.Success(new Sensus.Application.Users.Commands.CloseAccountContent.CloseAccountContentResult(0, 0, 0, 0, 0)));
         userRepo.MarkAsDeletedAsync(user.Id, Arg.Any<DateTime>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
 
-        var handler = new DeleteAccountCommandHandler(
-            userRepo, comercioRepo, tokenRepo, currentUser, hasher, imageStorage, clock, cdn, sender, cache);
+        var handler = new DeleteAccountCommandHandler(userRepo, currentUser, hasher, clock, sender, cache);
 
         var result = await handler.Handle(new DeleteAccountCommand("Pass123!"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        await cache.Received(1).RemoveAsync(JwtCacheKeys.UserState(user.Id), Arg.Any<CancellationToken>());
+        // Spec 064 (FR-064-06): invalidación antes y después de persistir la baja.
+        await cache.Received(2).RemoveAsync(JwtCacheKeys.UserState(user.Id), Arg.Any<CancellationToken>());
     }
 
     [Fact]

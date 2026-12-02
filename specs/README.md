@@ -64,10 +64,11 @@ La numeración es estable: un spec no cambia de ID una vez creado.
 | 057 | [Me gusta en ofertas (`OfferLike`)](057-me-gusta-ofertas/spec.md) | Ofertas | Retro-spec | 3 | Implementado (retro-spec) | 001, 007, 032, 034, 052 |
 | 058 | [Actividad de amigos en comunidad (`CommunityEndpoints`)](058-actividad-amigos-comunidad/spec.md) | Social | Retro-spec | 5 | Implementado | 050, 056, 057 |
 | 059 | [Filtro de groserías y moderación textual fail-closed](059-moderacion-texto-filtro-groserias/spec.md) | Moderación | Retro-spec | 4 | Implementado (retro-spec) | 017, 018, 046, 056 |
-| 060 | [Baja lógica de cuenta y purga diferida](060-baja-logica-cuenta-purga-diferida/spec.md) | Autenticación | Nuevo | 1 | Implementado | 003, 004, 020 |
+| 060 | [Baja lógica de cuenta y purga diferida](060-baja-logica-cuenta-purga-diferida/spec.md) | Autenticación | Nuevo | 1 | Implementado (FR-060-01 y FR-060-04 sustituidos por 064) | 003, 004, 020 |
 | 061 | [Anonimización de contenido y cierre comercial](061-anonimizacion-contenido-cierre-comercial/spec.md) | Autenticación | Nuevo | 1 | Implementado | 003, 020, 024, 025, 030, 033 |
 | 062 | [Segundo factor TOTP para Administrador](062-segundo-factor-administrador/spec.md) | Autenticación | Nuevo | 6 | Implementado | 002, 004, 020, 021 |
 | 063 | [Ofertas guardadas con alerta de stock bajo (`SavedOffer`)](063-ofertas-guardadas/spec.md) | Ofertas | Retro-spec | 5 | Implementado (retro-spec) | 001, 032, 033, 044 |
+| 064 | [Borrado físico de cuenta en cascada y endurecimiento de sesión y pipeline](064-borrado-fisico-cuenta-endurecimiento/spec.md) | Autenticación | Cambio | 1 | Implementado (pendiente despliegue) | 004, 020, 045, 051, 060, 061 |
 
 ## Estados
 
@@ -93,4 +94,4 @@ La numeración es estable: un spec no cambia de ID una vez creado.
 - Todo cambio de alcance se refleja primero en `spec.md`.
 - Los requisitos se registran en [`requirements.md`](requirements.md).
 
-Total: **62 specs** — Ola 0: 3, Ola 1: 8, Ola 2: 11, Ola 3: 7, Ola 4: 10, Ola 5: 10, Ola 6: 7, Ola 7: 5, Backlog: 1. De ellas, 030 está `Escindida` en 060 y 061.
+Total: **63 specs** — Ola 0: 3, Ola 1: 9, Ola 2: 11, Ola 3: 7, Ola 4: 10, Ola 5: 10, Ola 6: 7, Ola 7: 5, Backlog: 1. De ellas, 030 está `Escindida` en 060 y 061.

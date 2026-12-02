@@ -160,6 +160,53 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
+  # Spec 064 (FR-064-09, Principio VIII): SAST bloqueante con Semgrep OSS (imagen fijada por digest, sin métricas).
+  sast-semgrep:
+    name: SAST bloqueante (Semgrep OSS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: semgrep/semgrep:1.140.0@sha256:4372a1de903521f9f10f877b6caf15d150d17e1ca592582682c8d02b77cbd4f6
+    env:
+      SEMGREP_SEND_METRICS: "off"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Semgrep (C#, GitHub Actions y secretos; falla ante severidad alta)
+        run: >
+          semgrep scan
+          --config p/csharp
+          --config p/github-actions
+          --config p/secrets
+          --severity ERROR
+          --error
+          --metrics=off
+          --exclude tests
+          --exclude "**/bin"
+          --exclude "**/obj"
+          --exclude infra/cdk.out
+
+  # Spec 064 (FR-064-09, Principio VIII): detección de secretos en todo el historial con Gitleaks (binario OSS).
+  secrets-gitleaks:
+    name: Secretos bloqueante (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout con historial completo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks (falla si encuentra un secreto; salida redactada)
+        run: >
+          docker run --rm -v "$GITHUB_WORKSPACE:/repo"
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
+          zricethezav/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854
+          git /repo --redact --no-banner --exit-code 1
+
   mutation-testing:
     name: Pruebas de mutación (Stryker.NET)
     runs-on: ubuntu-latest

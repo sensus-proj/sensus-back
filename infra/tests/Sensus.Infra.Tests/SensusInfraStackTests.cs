@@ -110,4 +110,38 @@ public sealed class SensusInfraStackTests
             Directory.SetCurrentDirectory(previousCwd);
         }
     }
+
+    // Spec 064 (FR-064-05): purga diaria con invocación directa y mínimo privilegio.
+    [Fact]
+    public void AccountPurgeSchedule_InvokesApiFunctionWithInternalSchedulerEvent()
+    {
+        var previousCwd = Directory.GetCurrentDirectory();
+        try
+        {
+            Directory.SetCurrentDirectory(ResolveRepoRoot());
+            var app = new App();
+            var stack = new SensusInfraStack(app, "PurgeStack", new StackProps
+            {
+                Env = new Amazon.CDK.Environment { Account = "123456789012", Region = "us-east-2" }
+            });
+            Validations.Of(app).AddPlugins(new AwsSolutionsChecks(app, new NagPackProps { Verbose = true }));
+            Assert.NotNull(app.Synth());
+
+            var template = Template.FromStack(stack);
+            template.HasResourceProperties("AWS::Scheduler::Schedule", new Dictionary<string, object>
+            {
+                ["Name"] = "sensus-account-purge-prod",
+                ["ScheduleExpression"] = "cron(30 9 * * ? *)",
+                ["ScheduleExpressionTimezone"] = "America/Mexico_City"
+            });
+
+            string payload = SensusInfraStack.BuildAccountPurgeEvent();
+            Assert.Contains("\"apiId\":\"sensus-internal-scheduler\"", payload, StringComparison.Ordinal);
+            Assert.Contains("\"rawPath\":\"/internal/maintenance/account-purge\"", payload, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory(previousCwd);
+        }
+    }
 }

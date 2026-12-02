@@ -336,6 +336,11 @@ public sealed class MongoDbContext
             var ttlOptions = new CreateIndexOptions { ExpireAfter = TimeSpan.Zero };
             tokensCollection.Indexes.CreateOne(new CreateIndexModel<PasswordResetTokenDocument>(ttlIndexKeys, ttlOptions));
 
+            // Spec 064 (FR-064-02): borrado de los tokens de recuperación del usuario al eliminar la cuenta.
+            tokensCollection.Indexes.CreateOne(new CreateIndexModel<PasswordResetTokenDocument>(
+                Builders<PasswordResetTokenDocument>.IndexKeys.Ascending(t => t.UserId),
+                new CreateIndexOptions { Name = "ix_password_reset_tokens_user" }));
+
             // Spec 002 / G-06: refresh tokens rotatorios (hash único, familia, usuario y TTL automático).
             RefreshTokens.Indexes.CreateOne(new CreateIndexModel<RefreshTokenDocument>(
                 Builders<RefreshTokenDocument>.IndexKeys.Ascending(t => t.TokenHash),
@@ -633,6 +638,11 @@ public sealed class MongoDbContext
                 .Ascending(s => s.RecipientUserId)
                 .Ascending(s => s.SharedAtUtc);
             SharedOffers.Indexes.CreateOne(new CreateIndexModel<SharedOfferDocument>(sharedOffersKeys));
+
+            // Spec 064 (FR-064-02): la baja borra lo compartido CON el usuario; el índice anterior empieza por el emisor.
+            SharedOffers.Indexes.CreateOne(new CreateIndexModel<SharedOfferDocument>(
+                Builders<SharedOfferDocument>.IndexKeys.Ascending(s => s.RecipientUserId),
+                new CreateIndexOptions { Name = "ix_shared_offers_recipient" }));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -704,7 +714,11 @@ public sealed class MongoDbContext
             StoreReviews.Indexes.CreateMany([
                 new CreateIndexModel<StoreReviewDocument>(reviewsKeys.Ascending(r => r.MerchantId).Descending(r => r.CreatedAtUtc)),
                 new CreateIndexModel<StoreReviewDocument>(reviewsKeys.Ascending(r => r.AuthorUserId)),
-                new CreateIndexModel<StoreReviewDocument>(new MongoDB.Bson.BsonDocument("replies.authorUserId", 1))
+                new CreateIndexModel<StoreReviewDocument>(new MongoDB.Bson.BsonDocument("replies.authorUserId", 1)),
+                // Spec 064 (FR-064-03): la baja retira los «me gusta» del usuario en reseñas ajenas sin recorrer la colección.
+                new CreateIndexModel<StoreReviewDocument>(
+                    new MongoDB.Bson.BsonDocument("likedByUserIds", 1),
+                    new CreateIndexOptions { Name = "ix_store_reviews_liked_by" })
             ]);
 
             var approvedImageKeys = Builders<MediaAssetDocument>.IndexKeys
@@ -787,6 +801,11 @@ public sealed class MongoDbContext
             FeedPostLikes.Indexes.CreateOne(new CreateIndexModel<FeedPostLikeDocument>(
                 postLikeKeys,
                 new CreateIndexOptions { Name = "ux_feed_post_likes_post_user", Unique = true }));
+
+            // Spec 064 (FR-064-02): borrado de los «me gusta» del usuario al eliminar la cuenta.
+            FeedPostLikes.Indexes.CreateOne(new CreateIndexModel<FeedPostLikeDocument>(
+                Builders<FeedPostLikeDocument>.IndexKeys.Ascending(l => l.UserId),
+                new CreateIndexOptions { Name = "ix_feed_post_likes_user" }));
 
             // Spec 025: comentarios de publicaciones paginados cronológicamente
             var feedCommentKeys = Builders<FeedCommentDocument>.IndexKeys

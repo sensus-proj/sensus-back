@@ -7,19 +7,20 @@ using Sensus.Domain.Common;
 namespace Sensus.Api.Services;
 
 /// <summary>
-/// Job en segundo plano que purga las cuentas dadas de baja cuya retención venció (Spec 060,
-/// FR-060-04 y NFR-060-03). La retención y la frecuencia se leen de <c>AccountDeletion</c>.
+/// Job local de purga de recuperación (Spec 064, FR-064-05) para entornos que no corren en Lambda (Docker y
+/// desarrollo). En Lambda el proceso se congela entre invocaciones, así que ahí la purga la dispara
+/// EventBridge Scheduler contra <see cref="Endpoints.InternalMaintenanceEndpoints"/>.
 /// </summary>
 public sealed class DeletedAccountPurgeBackgroundService : BackgroundService
 {
-    public const int DefaultRetentionDays = 30;
+    public const int DefaultPurgeGraceMinutes = 60;
     public const int DefaultPurgeIntervalHours = 24;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IConfiguration _configuration;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<DeletedAccountPurgeBackgroundService> _logger;
-    private readonly int _retentionDays;
+    private readonly int _graceMinutes;
     private readonly TimeSpan _checkInterval;
 
     public DeletedAccountPurgeBackgroundService(
@@ -32,7 +33,7 @@ public sealed class DeletedAccountPurgeBackgroundService : BackgroundService
         _configuration = configuration;
         _clock = clock;
         _logger = logger;
-        _retentionDays = Math.Max(1, configuration.GetValue("AccountDeletion:RetentionDays", DefaultRetentionDays));
+        _graceMinutes = Math.Max(1, configuration.GetValue("AccountDeletion:PurgeGraceMinutes", DefaultPurgeGraceMinutes));
         _checkInterval = TimeSpan.FromHours(Math.Max(
             1,
             configuration.GetValue("AccountDeletion:PurgeIntervalHours", DefaultPurgeIntervalHours)));
@@ -41,8 +42,8 @@ public sealed class DeletedAccountPurgeBackgroundService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation(
-            "Servicio de purga de cuentas iniciado. Retención: {Days} días. Intervalo: {Interval}",
-            _retentionDays,
+            "Servicio de purga de cuentas iniciado. Gracia: {Minutes} min. Intervalo: {Interval}",
+            _graceMinutes,
             _checkInterval);
 
         try
@@ -60,7 +61,7 @@ public sealed class DeletedAccountPurgeBackgroundService : BackgroundService
             {
                 using IServiceScope scope = _scopeFactory.CreateScope();
                 ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
-                DateTime cutoffUtc = DateTime.SpecifyKind(_clock.UtcNow.AddDays(-_retentionDays), DateTimeKind.Utc);
+                DateTime cutoffUtc = DateTime.SpecifyKind(_clock.UtcNow.AddMinutes(-_graceMinutes), DateTimeKind.Utc);
                 Result<PurgeDeletedAccountsResult> result =
                     await sender.Send(new PurgeDeletedAccountsCommand(cutoffUtc), stoppingToken);
 

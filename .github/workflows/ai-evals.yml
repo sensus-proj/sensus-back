@@ -74,7 +74,10 @@ jobs:
         run: node --test .github/scripts/run-ai-evals.test.mjs
 
       - name: Ejecutar runner y análisis de umbrales de Evals
-        run: node .github/scripts/run-ai-evals.mjs --mode ${{ inputs.eval_mode || 'all' }} --output-dir artifacts/ai-evals --trx ./artifacts/ai-evals-trx
+        # Spec 064 (FR-064-09): la entrada del usuario pasa por variable de entorno, nunca interpolada en el script.
+        env:
+          EVAL_MODE: ${{ inputs.eval_mode || 'all' }}
+        run: node .github/scripts/run-ai-evals.mjs --mode "$EVAL_MODE" --output-dir artifacts/ai-evals --trx ./artifacts/ai-evals-trx
 
       - name: Publicar reporte sanitizado de Evals (sin PII ni secretos)
         if: always()

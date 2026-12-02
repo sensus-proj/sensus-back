@@ -60,3 +60,13 @@ public interface ICacheService
     /// </summary>
     Task<long?> IncrementAsync(string key, long value = 1, TimeSpan? expiration = null, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Proveedor de caché capaz de confirmar una invalidación. Las invalidaciones de seguridad (sesión JWT) lo usan
+/// para no fallar en abierto cuando el proveedor no responde (Spec 064, FR-064-06).
+/// </summary>
+public interface IConfirmingCacheInvalidator
+{
+    /// <summary>Elimina la clave y devuelve <c>true</c> solo si el proveedor confirmó el borrado.</summary>
+    Task<bool> TryRemoveAsync(string key, CancellationToken cancellationToken = default);
+}

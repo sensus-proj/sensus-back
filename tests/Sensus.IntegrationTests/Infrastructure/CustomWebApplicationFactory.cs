@@ -68,6 +68,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public ICdnCacheInvalidator CdnCacheInvalidator { get; } = Substitute.For<ICdnCacheInvalidator>();
     public ICommunityActivityReader CommunityActivityReader { get; } = Substitute.For<ICommunityActivityReader>();
     public ISavedOfferRepository SavedOfferRepository { get; } = Substitute.For<ISavedOfferRepository>();
+    public IAccountDataEraser AccountDataEraser { get; } = Substitute.For<IAccountDataEraser>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -342,6 +343,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                 .Returns([]);
             services.RemoveAll<ISavedOfferRepository>();
             services.AddSingleton(SavedOfferRepository);
+
+            AccountDataEraser.EraseAsync(Arg.Any<Guid>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+                .Returns(new AccountErasureSummary(0, 0));
+            services.RemoveAll<IAccountDataEraser>();
+            services.AddSingleton(AccountDataEraser);
         });
     }
 }
