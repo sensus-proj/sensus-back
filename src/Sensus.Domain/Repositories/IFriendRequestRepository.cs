@@ -13,4 +13,5 @@ public interface IFriendRequestRepository
     Task AddAsync(FriendRequest request, CancellationToken cancellationToken = default);
     Task UpdateAsync(FriendRequest request, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task DeleteAllByUserAsync(Guid userId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

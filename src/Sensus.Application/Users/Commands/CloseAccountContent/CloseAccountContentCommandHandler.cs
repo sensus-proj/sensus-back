@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using Sensus.Application.Common.Interfaces;
 using Sensus.Application.Common.Settings;
 using Sensus.Application.Offers;
+using Sensus.Application.Offers.Commands.CancelClaim;
 using Sensus.Domain.Common;
 using Sensus.Domain.Entities;
 using Sensus.Domain.Enums;
@@ -67,6 +68,7 @@ public sealed class CloseAccountContentCommandHandler
 
         int postsAnonymized = await _posts.AnonymizeByAuthorAsync(request.UserId, now, cancellationToken);
         int commentsAnonymized = await _comments.AnonymizeByAuthorAsync(request.UserId, cancellationToken);
+        int buyerClaimsCancelled = await CancelActiveBuyerClaimsAsync(request.UserId, now, cancellationToken);
 
         int claimsExpired = 0;
         int offersArchived = 0;
@@ -103,9 +105,10 @@ public sealed class CloseAccountContentCommandHandler
         }
 
         _logger?.LogInformation(
-            "SecurityAudit AccountContentAnonymized Posts={Posts} Comments={Comments} ClaimsExpired={Claims} OffersArchived={Offers} AuditEntries={Audit} CorrelationId={CorrelationId}",
+            "SecurityAudit AccountContentAnonymized Posts={Posts} Comments={Comments} BuyerClaimsCancelled={BuyerClaims} ClaimsExpired={Claims} OffersArchived={Offers} AuditEntries={Audit} CorrelationId={CorrelationId}",
             postsAnonymized,
             commentsAnonymized,
+            buyerClaimsCancelled,
             claimsExpired,
             offersArchived,
             auditEntries,
@@ -114,8 +117,50 @@ public sealed class CloseAccountContentCommandHandler
         return Result.Success(new CloseAccountContentResult(
             postsAnonymized,
             commentsAnonymized,
-            claimsExpired,
+            claimsExpired + buyerClaimsCancelled,
             offersArchived,
             auditEntries));
+    }
+
+    private async Task<int> CancelActiveBuyerClaimsAsync(Guid userId, DateTime now, CancellationToken cancellationToken)
+    {
+        const int batchLimit = 100;
+        int cancelledCount = 0;
+        while (true)
+        {
+            IReadOnlyList<OfferClaim> activeClaims = await _claims.GetByUserIdAsync(
+                userId,
+                OfferClaimStatus.Active,
+                batchLimit,
+                cancellationToken) ?? [];
+
+            int transitionedInBatch = 0;
+            foreach (OfferClaim claim in activeClaims)
+            {
+                if (!claim.IsActive(now))
+                {
+                    continue;
+                }
+
+                if (await _claims.TryCancelAsync(claim.Id, userId, now, cancellationToken))
+                {
+                    transitionedInBatch++;
+                    cancelledCount++;
+                    await OfferClaimStockHelper.RestoreCancelledStockAsync(
+                        claim,
+                        _offers,
+                        _cacheService,
+                        invalidateGeneralOfferCache: false,
+                        cancellationToken);
+                }
+            }
+
+            if (activeClaims.Count < batchLimit || transitionedInBatch == 0)
+            {
+                break;
+            }
+        }
+
+        return cancelledCount;
     }
 }

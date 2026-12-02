@@ -50,4 +50,14 @@ public sealed class InMemoryFriendRequestRepository : IFriendRequestRepository
         _requests.TryRemove(id, out _);
         return Task.CompletedTask;
     }
+
+    public Task DeleteAllByUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        foreach (var entry in _requests.Where(kv => kv.Value.SenderUserId == userId || kv.Value.TargetUserId == userId).ToList())
+        {
+            _requests.TryRemove(entry.Key, out _);
+        }
+
+        return Task.CompletedTask;
+    }
 }

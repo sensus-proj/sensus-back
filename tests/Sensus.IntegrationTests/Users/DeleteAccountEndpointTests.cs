@@ -452,4 +452,45 @@ public class DeleteAccountEndpointTests : IClassFixture<CustomWebApplicationFact
         captured.Scores["violence"].Should().Be(0.93);
         captured.ExpiresAtUtc.Should().BeAfter(now);
     }
+
+    [Fact]
+    public async Task DeleteAccount_ShouldCancelBuyerActiveClaimsReturnStockAndCleanFriendships()
+    {
+        DateTime now = DateTime.UtcNow;
+        _factory.FakeClock.Set(now);
+        var passwordHasher = _factory.Services.GetRequiredService<IPasswordHasher>();
+        var rawPassword = $"Sensus-{Guid.NewGuid():N}-Aa1#";
+        var user = User.Create(
+            "Buyer With Claim",
+            $"buyer.claim.{Guid.NewGuid():N}@sensus.com",
+            passwordHasher.HashPassword(rawPassword),
+            true,
+            now).Value;
+
+        var offerId = Guid.NewGuid();
+        var claim = OfferClaim.CreateCart(
+            user.Id,
+            Guid.NewGuid(),
+            [new OfferClaimItem(offerId, 2, "Croissant", 30m)],
+            now.AddMinutes(-1)).Value;
+
+        _factory.UserRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        _factory.ComercioRepository.GetByUsuarioIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns((Comercio?)null);
+        _factory.OfferClaimRepository.GetByUserIdAsync(user.Id, OfferClaimStatus.Active, 100, Arg.Any<CancellationToken>())
+            .Returns([claim]);
+        _factory.OfferClaimRepository.TryCancelAsync(claim.Id, user.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/users/account")
+        {
+            Content = JsonContent.Create(new DeleteAccountCommand(rawPassword))
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", CreateTokenForUser(user));
+
+        HttpResponseMessage response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await _factory.OfferRepository.Received(1).ReturnStockAsync(offerId, 2, Arg.Any<CancellationToken>());
+        await _factory.FriendRequestRepository.Received(1).DeleteAllByUserAsync(user.Id, Arg.Any<CancellationToken>());
+    }
 }
